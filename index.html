@@ -121,6 +121,25 @@ body.gated{overflow:hidden}
 .g-switch{text-align:center;margin:4px 0;color:#b9abcf}.g-switch a{color:#b44cff;font-weight:800}
 #gHome{font-size:16px}
 </style>
+<style>
+.frame{position:relative}
+#arrows{position:absolute;pointer-events:none;z-index:4;direction:ltr;opacity:.82}
+#arrows polyline{fill:none;stroke:#ffaa00;stroke-width:.18;stroke-linejoin:miter}#arrows polygon{fill:#ffaa00}#arrows circle{fill:none;stroke:#ffaa00;stroke-width:.08}
+.badge-move{position:absolute;top:-9px;right:-9px;z-index:5;min-width:22px;height:22px;padding:0 3px;border-radius:12px;border:2px solid #fff;color:#fff;font:900 12px/18px sans-serif;text-align:center;box-shadow:0 2px 6px #0008;pointer-events:none;direction:ltr}
+.badge-move.low{top:1px}.badge-move.left{right:1px}
+#board{overflow:visible}
+#markText{text-align:center;font-weight:900;min-height:22px}
+.face{display:block;width:100%;height:100%}
+.av{overflow:hidden}.player .av{width:44px;height:44px}
+#bots .av{width:62px;height:62px;border-radius:10px;padding:0}
+/* دکمه‌ها به سبک سه‌بعدی */
+button:not(.tabs button):not(.sq){border-radius:8px;box-shadow:inset 0 -4px 0 #0006,inset 0 1px 0 #ffffff1c;background-color:#2c2340;transition:filter .1s,transform .05s}
+button:not(.tabs button):active{transform:translateY(2px);box-shadow:inset 0 -1px 0 #0006}
+.pri,#overAgain{background:linear-gradient(#a866ee,#8a45d6)!important;box-shadow:inset 0 -5px 0 #5a2a94,inset 0 1px 0 #ffffff40!important;text-shadow:0 1px 2px #0007;font-weight:900}
+.actions button{padding:9px 2px 12px}
+#tools{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:6px}#tools button{font-size:12px;padding:8px 2px 11px}#tools button.on{background-color:#b86b00}
+#gHome,#mute{padding:8px 10px 11px}
+</style>
 </head>
 <body>
 <!--
@@ -3801,6 +3820,204 @@ load();
   });
   new MutationObserver(mark).observe(document.body, {childList:true, subtree:true});
   mark();
+})();
+</script>
+<script>
+/* ---------- نشان کیفیت حرکت، پیکان، شخصیت‌ها ---------- */
+(() => {
+/* ===== شخصیت‌های اختصاصی (SVG) ===== */
+function portrait(o, id) {
+  return `<svg viewBox="0 0 100 100" class="face"><defs>
+<radialGradient id="bg${id}" cx=".5" cy=".35" r=".8"><stop stop-color="${o.bg1}"/><stop offset="1" stop-color="${o.bg2}"/></radialGradient>
+<linearGradient id="h${id}" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${o.h1}"/><stop offset="1" stop-color="${o.h2}"/></linearGradient>
+<radialGradient id="s${id}" cx=".4" cy=".35" r=".75"><stop stop-color="${o.s1}"/><stop offset="1" stop-color="${o.s2}"/></radialGradient></defs>
+<rect width="100" height="100" rx="14" fill="url(#bg${id})"/>${o.aura || ''}
+<path d="${o.back}" fill="url(#h${id})"/>
+<path d="M14 100c3-19 18-25 36-25s33 6 36 25z" fill="${o.cloth}"/><path d="M38 77l12 15 12-15-4-4H42z" fill="${o.trim}"/>
+<path d="M43 66h14v13q-7 7-14 0z" fill="${o.s2}"/>
+<path d="M28 43c0-18 10-27 22-27s22 9 22 27c0 17-13 31-22 31S28 60 28 43z" fill="url(#s${id})"/>
+${[39, 61].map(x => `<ellipse cx="${x}" cy="49" rx="6.2" ry="${o.ry}" fill="#fff"/><ellipse cx="${x}" cy="49.6" rx="4" ry="${o.ry * .9}" fill="${o.eye}"/><ellipse cx="${x}" cy="50" rx="1.8" ry="${o.ry * .5}" fill="#120a1c"/><circle cx="${x - 1.6}" cy="${49 - o.ry * .35}" r="1.5" fill="#fff"/><path d="M${x - 7.5} ${49 - o.ry + .5}Q${x} ${46 - o.ry} ${x + 7.5} ${49 - o.ry + .5}" stroke="#1b1024" stroke-width="2.2" fill="none" stroke-linecap="round"/>`).join('')}
+<path d="${o.brow}" stroke="${o.h2}" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+<path d="M50 55l-1.5 5h2.5" stroke="${o.s2}" stroke-width="1.4" fill="none"/>
+<path d="${o.mouth}" stroke="#7a2b45" stroke-width="2" fill="none" stroke-linecap="round"/>
+<path d="${o.front}" fill="url(#h${id})"/>${o.extra || ''}</svg>`;
+}
+const skin = {s1:'#ffe9dc', s2:'#eab49c'};
+const CHARS = [
+  {n:'میکو', d:'شاگرد خواب‌آلود · خیلی ضعیف', hi:'هاااا… بازی کنیم؟', cap:'عه، کجا رفت؟', take:'اِ، گرفتمش!', win:'خوابم یا بیدار؟ بردم!', lose:'باید بیشتر تمرین کنم',
+   art:{...skin, bg1:'#7fe0b0', bg2:'#14503f', h1:'#b9f27c', h2:'#3f8f4a', eye:'#3fa35a', ry:4.5, cloth:'#2f7a5c', trim:'#e9ffd9', back:'M22 70Q14 14 50 12t28 58q-8-6-12-2H34q-4-4-12 2z',
+     brow:'M33 38q6-2 11 0M56 38q5-2 11 0', mouth:'M46 66a4 3 0 1 0 8 0a4 3 0 1 0-8 0', front:'M27 46Q22 13 50 13t23 33q-6-14-12-15l-3 9-5-11-6 11-5-9q-9 3-15 15z',
+     extra:'<path d="M50 14q-2-9-12-9 1 10 12 9q9 1 12-10-11 0-12 10z" fill="#8fe05a"/>'}},
+  {n:'آیرا', d:'جادوگر روباهی · آسان', hi:'آماده‌ی جادو باش!', cap:'طلسمم خطا رفت…', take:'غیبش کردم ✨', win:'جادوی من برنده شد!', lose:'دفعه‌ی بعد طلسم بهتری دارم',
+   art:{...skin, bg1:'#ffb36b', bg2:'#6a1f45', h1:'#ffcf5c', h2:'#e2562b', eye:'#d9480f', ry:6.5, cloth:'#6d28d9', trim:'#ffd166', back:'M18 88Q12 20 50 14t32 74q-10-4-16-14H34q-6 10-16 14z',
+     brow:'M33 37q6-3 11-1M56 36q5-2 11 1', mouth:'M44 64q6 6 12 0', front:'M27 52Q20 15 50 15t23 37q-4-18-9-20-10 9-28 7-6 4-9 13z',
+     extra:'<path d="M24 30L18 3l23 15z M76 30l6-27-23 15z" fill="#ef7a2d"/><path d="M26 23l-3-13 11 9z M74 23l3-13-11 9z" fill="#ffe3c2"/><path d="M80 66l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="#fff6b0"/>'}},
+  {n:'رِن', d:'شمشیرزن یخی · متوسط', hi:'تمرکز کن.', cap:'ضربه‌ی تمیزی بود.', take:'یک باز بود.', win:'آرامش، راز پیروزی‌ست.', lose:'احترام من را داری.',
+   art:{...skin, bg1:'#8fd4ff', bg2:'#122a5c', h1:'#eef6ff', h2:'#6f9bd8', eye:'#1d6fd1', ry:4.6, cloth:'#1f3a6e', trim:'#bfe3ff', back:'M24 76Q12 16 50 11t28 63l8 18-20-20H34z',
+     brow:'M33 39l11 2M56 41l11-2', mouth:'M45 65h10', front:'M26 50Q20 12 52 12t23 34L62 27l1 14-11-16-3 13-8-12q-4 12-15 24z',
+     extra:'<path d="M82 98L97 20l3 1-13 78z" fill="#dff4ff"/><path d="M84 68l14 3" stroke="#f5c542" stroke-width="3"/>'}},
+  {n:'ولگار', d:'شوالیه‌ی اژدها · سخت', hi:'آتش را حس می‌کنی؟', cap:'فقط یک خراش!', take:'خاکسترش کردم.', win:'کسی از آتش من رد نمی‌شود!', lose:'تو… اژدها را رام کردی.',
+   art:{s1:'#f3c3a2', s2:'#c9805f', bg1:'#ff6b4a', bg2:'#2b0610', h1:'#ff4d4d', h2:'#7a0c1e', eye:'#ffb000', ry:4.4, cloth:'#3a0d17', trim:'#ffb000', back:'M20 74L10 34l14 8-2-28 18 14L50 4l10 24 18-14-2 28 14-8-10 40z',
+     aura:'<path d="M6 100Q0 60 18 46q-4 22 10 26zM94 100q6-40-12-54 4 22-10 26z" fill="#ff8a2a" opacity=".65"/>',
+     brow:'M31 36l14 6M55 42l14-6', mouth:'M43 65q7 4 14-1', front:'M28 46Q22 16 50 16t22 30l-9-14-4 9-9-13-8 13-5-8z',
+     extra:'<path d="M31 24Q14 20 14 3q10 10 24 12zM69 24q17-4 17-21-10 10-24 12z" fill="#2a1a22" stroke="#ffb000" stroke-width="1.2"/><path d="M64 52l5 12" stroke="#8d3b32" stroke-width="1.6"/>'}},
+  {n:'DARKO', d:'فرمانروای تاریکی · خیلی سخت', hi:'به قلمرو من خوش آمدی.', cap:'جالب…', take:'تاریکی همه را می‌بلعد.', win:'تاج فقط یکی است.', lose:'تو… تاج مرا بردی؟!',
+   art:{s1:'#efe0f4', s2:'#b79bc4', bg1:'#a855f7', bg2:'#08030f', h1:'#3b2a55', h2:'#0d0716', eye:'#c44dff', ry:4.6, cloth:'#12091f', trim:'#a855f7', back:'M14 96Q10 12 50 12t36 84L70 72l-2 14-8-12H40l-8 12-2-14z',
+     aura:'<circle cx="50" cy="44" r="40" fill="none" stroke="#c44dff" stroke-width="2" opacity=".7"/><path d="M8 90Q2 50 20 34q-6 24 8 34zM92 90q6-40-12-56 6 24-8 34z" fill="#9333ea" opacity=".55"/>',
+     brow:'M32 37l12 5M56 42l12-5', mouth:'M44 65q8 2 13-3', front:'M27 54Q18 14 52 14t22 36q-6-20-16-22-2 14-16 24 4-10 2-17-9 6-17 19z',
+     extra:'<path d="M30 20l-2-17 12 9 10-11 10 11 12-9-2 17z" fill="#f5c542" stroke="#8a5a00" stroke-width="1"/><circle cx="50" cy="13" r="3" fill="#c44dff"/>'}}
+];
+CHARS.forEach((c, i) => { Object.assign(BOTS[i], {a:['🌱','🦊','❄️','🐉','👑'][i], n:c.n, d:c.d, hi:c.hi, cap:c.cap, take:c.take, win:c.win, lose:c.lose}); });
+const face = (i, k) => portrait(CHARS[i].art, k + i);
+[...botList.children].forEach((b, i) => {
+  b.querySelector('.av').innerHTML = face(i, 'list');
+  b.querySelector('b').textContent = CHARS[i].n; b.querySelector('small').textContent = CHARS[i].d;
+});
+for (const a of ACH) { if (a[0] === 'b2') a[2] = 'بردن رِن'; if (a[0] === 'b3') a[2] = 'بردن ولگار'; }
+
+/* ===== نشان کیفیت حرکت ===== */
+const KIND = {
+  brilliant:['!!','محشر','#19b9b0'], great:['!','عالی','#4f8fe0'], best:['★','بهترین','#5fae3f'], good:['✓','خوب','#7a9a68'],
+  book:['📖','تئوری','#a88763'], inaccuracy:['?!','دقیق نبود','#e6b52f'], mistake:['?','اشتباه','#e8842c'], blunder:['??','اشتباه فاحش','#d8362f']
+};
+let showMarks = store.get('darkoMarks') !== '0';
+const evals = new Map(), marks = new Map(), queue = [];
+let worker2 = null, busy = false;
+const key = m => m.join(' ');
+function evaluate(moves) {
+  const k = key(moves);
+  if (evals.has(k)) return Promise.resolve(evals.get(k));
+  const g = build(moves);
+  if (g.in_checkmate()) return Promise.resolve({best:null, cp:moves.length % 2 ? 30000 : -30000});
+  if (g.in_stalemate() || g.insufficient_material()) return Promise.resolve({best:null, cp:0});
+  return new Promise((ok, no) => {
+    if (!worker2) worker2 = new Worker(URL.createObjectURL(new Blob([darkoEngine + ';const E=darkoEngine();onmessage=e=>{const m=E.think(e.data,{ms:350,depth:10});postMessage({m,s:E.score()})}'], {type:'text/javascript'})));
+    const t = setTimeout(() => { worker2.terminate(); worker2 = null; no(); }, 8000);
+    worker2.onmessage = e => { clearTimeout(t); const v = {best:e.data.m, cp:moves.length % 2 ? -e.data.s : e.data.s}; evals.set(k, v); ok(v); };
+    worker2.onerror = () => { clearTimeout(t); worker2 = null; no(); };
+    worker2.postMessage(moves);
+  });
+}
+function classify(moves, before, after) {      // moves شامل حرکت بررسی‌شده است
+  const n = moves.length, sign = n % 2 ? 1 : -1;
+  if (n <= 10 && OPENINGS.some(([k]) => (k + ' ').startsWith(key(moves) + ' '))) return 'book';
+  const best = moves[n - 1] === before.best;
+  const drop = best ? 0 : Math.max(0, winPct(sign * before.cp) - winPct(sign * after.cp));
+  if (drop >= 30) return 'blunder';
+  if (drop >= 20) return 'mistake';
+  if (drop >= 10) return 'inaccuracy';
+  const g = build(moves.slice(0, -1)), m = g.move(parse(moves[n - 1]));
+  if (drop <= 2 && m.piece !== 'p' && m.piece !== 'k' && sign * after.cp > -50 && sign * before.cp < 600) {
+    const hit = g.moves({verbose:true}).filter(x => x.to === m.to && x.captured).sort((a, b) => VAL[a.piece] - VAL[b.piece])[0];
+    if (hit) {
+      g.move(hit);
+      const back = g.moves({verbose:true}).some(x => x.to === m.to);
+      if (VAL[m.piece] - (VAL[m.captured] || 0) - (back ? VAL[hit.piece] : 0) >= 2) return 'brilliant';
+    }
+  }
+  if (best) return marks.get(key(moves.slice(0, -1))) === 'blunder' || marks.get(key(moves.slice(0, -1))) === 'mistake' ? 'great' : 'best';
+  return 'good';
+}
+async function pump() {
+  if (busy) return;
+  busy = true;
+  while (queue.length) {
+    const moves = queue.pop();               // تازه‌ترین حرکت اول
+    if (marks.has(key(moves))) continue;
+    try {
+      const after = await evaluate(moves), before = await evaluate(moves.slice(0, -1));
+      marks.set(key(moves), classify(moves, before, after));
+      drawBoard();
+    } catch (e) { queue.length = 0; }
+  }
+  busy = false;
+}
+function currentMark() {
+  const ply = view ?? S.moves.length;
+  if (!ply || !showMarks) return null;
+  const moves = S.moves.slice(0, ply), k = key(moves);
+  if (analysis && analysis.state === S && analysis.evals) {      // بعد از تحلیل، برای هر بازی
+    const a = analysis.evals[ply - 1], b = analysis.evals[ply];
+    return classify(moves, a, b);
+  }
+  if (S.mode !== 'bot' && S.mode !== 'local') return null;      // در بازی آنلاین کمک موتور نداریم
+  if (marks.has(k)) return marks.get(k);
+  if (!noWorker && !queue.some(q => key(q) === k)) { queue.push(moves); pump(); }
+  return null;
+}
+const badge = document.createElement('span'); badge.className = 'badge-move';
+const markText = document.createElement('div'); markText.id = 'markText'; $('status').before(markText);
+const drawBoard0 = drawBoard;
+drawBoard = function () {
+  drawBoard0();
+  const k = currentMark();
+  badge.remove(); markText.textContent = '';
+  if (k) {
+    const ply = view ?? S.moves.length, to = parse(S.moves[ply - 1]).to, cell = cells.find(c => c.dataset.sq === to), [sym, label, color] = KIND[k];
+    badge.textContent = sym; badge.style.background = color; badge.title = label;
+    badge.classList.toggle('low', cell.offsetTop === 0); badge.classList.toggle('left', cell.offsetLeft + cell.offsetWidth * 1.5 > $('board').offsetWidth);
+    cell.append(badge);
+    markText.textContent = `${sym} ${label}`; markText.style.color = color;
+  }
+  drawArrows();
+};
+
+/* ===== پیکان و علامت خانه ===== */
+const NS = 'http://www.w3.org/2000/svg';
+const layer = document.createElementNS(NS, 'svg'); layer.id = 'arrows'; layer.setAttribute('viewBox', '0 0 8 8');
+const frame = document.querySelector('.frame'); frame.append(layer);
+let arrows = [], rings = [], arrowMode = false, from = null, owner = null, ownerLen = 0;
+const xy = sq => { const f = sq.charCodeAt(0) - 97, r = +sq[1] - 1; return flipped ? [7 - f + .5, r + .5] : [f + .5, 7 - r + .5]; };
+function arrowPath(a, b) {
+  const [x1, y1] = xy(a), [x2, y2] = xy(b), dx = x2 - x1, dy = y2 - y1;
+  const knight = Math.abs(dx) * Math.abs(dy) === 2;
+  const mid = knight ? (Math.abs(dx) === 2 ? [x2, y1] : [x1, y2]) : [x1, y1];
+  const ux = x2 - mid[0], uy = y2 - mid[1], len = Math.hypot(ux, uy), vx = ux / len, vy = uy / len;
+  const bx = x2 - vx * .45, by = y2 - vy * .45;
+  const sx = knight ? x1 + Math.sign(mid[0] - x1) * .35 : x1 + vx * .35, sy = knight ? y1 + Math.sign(mid[1] - y1) * .35 : y1 + vy * .35;
+  return `<polyline points="${sx},${sy} ${knight ? mid.join(',') + ' ' : ''}${bx},${by}"/><polygon points="${x2},${y2} ${bx - vy * .28},${by + vx * .28} ${bx + vy * .28},${by - vx * .28}"/>`;
+}
+function drawArrows() {
+  if (owner !== S || ownerLen !== (view ?? S.moves.length)) { arrows = []; rings = []; owner = S; ownerLen = view ?? S.moves.length; }
+  const b = $('board');
+  Object.assign(layer.style, {left:b.offsetLeft + 'px', top:b.offsetTop + 'px', width:b.offsetWidth + 'px', height:b.offsetHeight + 'px'});
+  layer.innerHTML = rings.map(s => { const [x, y] = xy(s); return `<circle cx="${x}" cy="${y}" r=".45"/>`; }).join('') + arrows.map(([a, c]) => arrowPath(a, c)).join('');
+}
+const toggle = (list, item) => { const i = list.findIndex(x => String(x) === String(item)); i < 0 ? list.push(item) : list.splice(i, 1); };
+frame.addEventListener('pointerdown', e => {
+  const el = e.target.closest('.sq'); if (!el) return;
+  if (arrowMode || e.button === 2) { e.preventDefault(); e.stopPropagation(); from = el.dataset.sq; sel = null; }
+  else if (arrows.length || rings.length) { arrows = []; rings = []; drawArrows(); }
+}, true);
+addEventListener('pointerup', e => {
+  if (!from) return;
+  const to = document.elementFromPoint(e.clientX, e.clientY)?.closest('.sq')?.dataset.sq;
+  if (to) { to === from ? toggle(rings, to) : toggle(arrows, [from, to]); drawArrows(); }
+  from = null;
+});
+addEventListener('pointercancel', () => from = null);
+frame.addEventListener('contextmenu', e => e.preventDefault());
+addEventListener('resize', drawArrows);
+
+const tools = document.createElement('div'); tools.id = 'tools';
+tools.innerHTML = '<button id="bArrow">↗ پیکان</button><button id="bClear">پاک کردن</button><button id="bMarks"></button>';
+document.querySelector('.actions').after(tools);
+const label = () => { $('bMarks').textContent = `ارزیابی: ${showMarks ? 'روشن' : 'خاموش'}`; };
+$('bArrow').onclick = () => { arrowMode = !arrowMode; $('bArrow').classList.toggle('on', arrowMode); sel = null; drawBoard(); if (arrowMode) toast('انگشتت را از یک خانه به خانه‌ی دیگر بکش'); };
+$('bClear').onclick = () => { arrows = []; rings = []; drawArrows(); };
+$('bMarks').onclick = () => { showMarks = !showMarks; store.set('darkoMarks', showMarks ? '1' : '0'); label(); drawBoard(); };
+label();
+
+/* تصویر حریف کنار صفحه */
+const drawPlayers0 = drawPlayers;
+drawPlayers = function () {
+  drawPlayers0();
+  if (S.mode !== 'bot' || !CHARS[S.level]) return;
+  const el = $(flipped === (S.me === 'b') ? 'top' : 'bottom').querySelector('.av');
+  el.innerHTML = face(S.level, 'bar');
+  el.parentElement.querySelector('.name').textContent = CHARS[S.level].n;
+};
+render();
 })();
 </script>
 </body>
