@@ -3789,5 +3789,19 @@ $('gRetry').onclick = load;
 load();
 })();
 </script>
+<style>.owner{display:inline-block;margin:0 6px;padding:0 7px;border-radius:6px;background:linear-gradient(135deg,#ffe08a,#e0a82e);color:#2a1650;font:800 11px/18px sans-serif;vertical-align:middle;direction:ltr}</style>
+<script>
+/* نشان مالک کنار نام کاربری darko */
+(() => {
+  const OWNER = /(^|\s)darko(?=$|\s|·)/;
+  const PLACES = '#top .name, #bottom .name, #pName, #gHello, .msg b, #members .mem>span:first-child, #board20 .mem>span:first-child';
+  const mark = () => document.querySelectorAll(PLACES).forEach(el => {
+    if (el.querySelector('.owner') || !OWNER.test(el.textContent)) return;
+    const b = document.createElement('span'); b.className = 'owner'; b.textContent = '👑 Owner'; el.append(b);
+  });
+  new MutationObserver(mark).observe(document.body, {childList:true, subtree:true});
+  mark();
+})();
+</script>
 </body>
 </html>
