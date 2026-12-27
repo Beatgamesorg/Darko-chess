@@ -141,6 +141,12 @@ button:not(.tabs button):active{transform:translateY(2px);box-shadow:inset 0 -1p
 #tools{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:6px}#tools button{font-size:12px;padding:8px 2px 11px}#tools button.on{background-color:#b86b00}
 #gHome,#mute{padding:8px 10px 11px}
 </style>
+<style>
+.sq.pre{background:#d9546e!important}.sq.d.pre{background:#b23a63!important}
+#strip{direction:ltr;display:flex;gap:4px;align-items:center;overflow-x:auto;white-space:nowrap;height:30px;font-size:13px;scrollbar-width:none;position:relative}
+#strip i{font-style:normal;color:var(--mut);margin-left:6px}#strip b{padding:1px 6px;border-radius:5px;cursor:pointer}#strip b.cur{background:#4b2f78}
+#tools{grid-template-columns:repeat(4,1fr)!important}#tools button{font-size:11px!important}
+</style>
 </head>
 <body>
 <!--
@@ -4020,6 +4026,167 @@ drawPlayers = function () {
   el.innerHTML = face(S.level, 'bar');
   el.parentElement.querySelector('.name').textContent = CHARS[S.level].n;
 };
+render();
+})();
+</script>
+<script>
+/* ---------- حرکت پیش‌دستی، نوار حرکت‌ها، پایان بازی ---------- */
+(() => {
+let queue = [], pick = null, owner = null, pull = null, autoQ = store.get('darkoAutoQ') === '1';
+const gameKey = () => S.mode === 'online' ? group + ':' + S.round : S;
+const waiting = () => !S.over && view === null && (S.mode === 'bot' || (S.mode === 'online' && S.playing)) && game.turn() !== S.me;
+function valid() { if (owner !== gameKey() || S.over) { queue = []; pick = null; owner = gameKey(); } }
+
+/* موقعیت فرضی: مهره‌ها بعد از حرکت‌های چیده‌شده */
+function virtual() {
+  const map = {};
+  for (const f of FILES) for (let r = 1; r <= 8; r++) { const p = game.get(f + r); if (p) map[f + r] = p.color + p.type; }
+  for (const u of queue) {
+    const {from, to, promotion} = parse(u), p = map[from]; if (!p) continue;
+    delete map[from]; map[to] = p[1] === 'p' && /[18]$/.test(to) ? p[0] + promotion : p;
+    if (p[1] === 'k' && Math.abs(from.charCodeAt(0) - to.charCodeAt(0)) === 2) {
+      const k = to[0] === 'g', rook = (k ? 'h' : 'a') + to[1];
+      if (map[rook]) { map[(k ? 'f' : 'd') + to[1]] = map[rook]; delete map[rook]; }
+    }
+  }
+  return map;
+}
+/* شکل حرکت مهره (بدون توجه به مانع؛ قانونی بودن هنگام اجرا بررسی می‌شود) */
+function shape(p, from, to) {
+  if (from === to) return false;
+  const dx = to.charCodeAt(0) - from.charCodeAt(0), dy = +to[1] - +from[1], ax = Math.abs(dx), ay = Math.abs(dy), c = p[0];
+  switch (p[1]) {
+    case 'n': return ax * ay === 2;
+    case 'b': return ax === ay;
+    case 'r': return !dx || !dy;
+    case 'q': return !dx || !dy || ax === ay;
+    case 'k': return (ax <= 1 && ay <= 1) || (from === (c === 'w' ? 'e1' : 'e8') && ay === 0 && ax === 2);
+    default: { const d = c === 'w' ? 1 : -1; return (ax <= 1 && dy === d) || (!dx && dy === 2 * d && from[1] === (c === 'w' ? '2' : '7')); }
+  }
+}
+const cancel = () => { if (!queue.length && !pick) return; queue = []; pick = null; drawBoard(); };
+function add(from, to) {
+  const p = virtual()[from];
+  if (!p || !shape(p, from, to) || queue.length >= 8) return false;
+  queue.push(from + to + (p[1] === 'p' && /[18]$/.test(to) ? 'q' : ''));
+  pick = null; sound('msg'); return true;
+}
+$('board').addEventListener('pointerdown', e => {
+  const el = e.target.closest('.sq'); if (!el || e.button || !waiting()) return;
+  valid(); e.preventDefault();
+  const sq = el.dataset.sq;
+  if (pick && add(pick, sq)) return drawBoard();
+  const p = virtual()[sq];
+  if (p && p[0] === S.me) { pick = sq; pull = {sq, x:e.clientX, y:e.clientY, html:piece(p), w:el.offsetWidth, moved:false}; drawBoard(); }
+  else cancel();
+});
+addEventListener('pointermove', e => {
+  if (!pull) return;
+  const gh = $('ghost'), w = pull.w * 1.25;
+  if (!pull.moved) {
+    if (Math.hypot(e.clientX - pull.x, e.clientY - pull.y) <= 8) return;
+    pull.moved = true; gh.innerHTML = pull.html; gh.style.display = 'block'; gh.style.width = gh.style.height = w + 'px';
+  }
+  gh.style.transform = `translate3d(${e.clientX - w / 2}px,${e.clientY - w * .8}px,0)`;
+});
+addEventListener('pointerup', e => {
+  if (!pull) return;
+  const d = pull; pull = null; $('ghost').style.display = 'none';
+  if (!d.moved) return;
+  const to = document.elementFromPoint(e.clientX, e.clientY)?.closest('.sq')?.dataset.sq;
+  if (!to) return;
+  if (waiting()) { add(d.sq, to); drawBoard(); }
+  else if (canMove()) tryMove(d.sq, to);          // حریف وسط کشیدن حرکت کرد
+});
+addEventListener('pointercancel', () => { if (pull) { pull = null; $('ghost').style.display = 'none'; } });
+$('board').addEventListener('contextmenu', cancel);
+
+const drawBoard1 = drawBoard;
+drawBoard = function () {
+  drawBoard1();
+  valid();
+  if (view !== null || (!queue.length && !pick)) return;
+  const map = virtual();
+  for (const el of cells) {
+    const sq = el.dataset.sq, key = map[sq] || '', svg = el.firstElementChild;
+    if (el.dataset.p !== key) { el.dataset.p = key; svg.style.display = key ? '' : 'none'; if (key) svg.firstChild.setAttribute('href', '#' + key); }
+    if (queue.some(u => u.slice(0, 2) === sq || u.slice(2, 4) === sq)) el.classList.add('pre');
+    if (pick === sq) el.classList.add('sel');
+  }
+};
+
+/* اجرای حرکت چیده‌شده وقتی نوبت رسید */
+let timer = null;
+function fire() {
+  if (!queue.length || timer || !canMove() || !['bot', 'online'].includes(S.mode)) return;
+  timer = setTimeout(() => {
+    timer = null; valid();
+    if (!queue.length || !canMove()) return;
+    const u = queue.shift(), {from, to} = parse(u);
+    const legal = game.moves({square:from, verbose:true}).some(m => m.to === to);
+    if (legal) { sel = pick = null; doMove(u); }
+    else cancel();
+    drawBoard();
+  }, 60);
+}
+
+/* نوار حرکت‌ها بالای صفحه */
+const strip = document.createElement('div'); strip.id = 'strip'; $('top').before(strip);
+strip.onclick = e => { const p = +e.target.dataset.p; if (p) goto(p); };
+let stripText = null;
+function drawStrip() {
+  const now = view ?? log.length;
+  const html = log.map((m, i) => `${i % 2 ? '' : `<i>${i / 2 + 1}.</i>`}<b data-p="${i + 1}" class="${now === i + 1 ? 'cur' : ''}">${m.san}</b>`).join('');
+  if (html === stripText) return;
+  strip.innerHTML = stripText = html;
+  const cur = strip.querySelector('.cur');
+  if (cur) strip.scrollLeft = cur.offsetLeft - strip.clientWidth / 2;
+}
+
+/* پنجره‌ی پایان بازی */
+let armed = null;
+function result() {
+  const live = S.mode === 'bot' || S.mode === 'local' || (S.mode === 'online' && S.mySeat);
+  if (!live) { armed = null; return; }
+  if (!S.over) { armed = gameKey(); return; }
+  if (armed !== gameKey()) return;
+  armed = null;
+  const draw = /^مساوی|پات|لغو/.test(S.result), won = !draw && S.result.includes(cname(S.me) + ' برد');
+  const head = draw ? '🤝 مساوی' : S.mode === 'local' ? '🏁 پایان بازی' : won ? '🏆 بردی!' : 'باختی';
+  const state = S;
+  setTimeout(() => {
+    if (!S.over || S.mode !== state.mode || S.result !== state.result) return;
+    modal(`${head} — ${S.result}`, [
+      ['🔁 دوباره', () => $('overAgain').click()],
+      ['📊 تحلیل', () => { $('anaBtn').click(); $('analysis').scrollIntoView({behavior:'smooth', block:'center'}); }],
+      ['بستن']
+    ]);
+  }, 450);
+}
+const render1 = render;
+render = function () {
+  valid(); render1(); drawStrip(); result(); fire();
+};
+
+/* هشدار کمبود وقت */
+let lastTick = null;
+setInterval(() => {
+  if (S.over || !S.turnAt || !['bot', 'online', 'local'].includes(S.mode)) return;
+  if (S.mode !== 'local' && game.turn() !== S.me) return;
+  const s = Math.ceil(left(game.turn()));
+  if (s <= 10 && s > 0 && s !== lastTick) { lastTick = s; sound('msg'); }
+}, 200);
+
+/* وزیر شدن خودکار */
+const tryMove0 = tryMove;
+tryMove = function (from, to) {
+  if (autoQ && canMove() && game.moves({square:from, verbose:true}).some(m => m.to === to && m.promotion)) { sel = null; doMove(from + to + 'q'); return true; }
+  return tryMove0(from, to);
+};
+const q = document.createElement('button'); q.id = 'bAutoQ'; $('tools').append(q);
+const label = () => q.textContent = `وزیر خودکار: ${autoQ ? 'بله' : 'خیر'}`;
+q.onclick = () => { autoQ = !autoQ; store.set('darkoAutoQ', autoQ ? '1' : '0'); label(); };
+label();
 render();
 })();
 </script>
