@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0b0812">
 <title>DARKO CHESS</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
 <style>
 :root{--bg:#0b0812;--card:#15101f;--card2:#1f182d;--line:#30263f;--p:#9b59e6;--p2:#7b3fd0;--text:#f3eefb;--mut:#9d91b3;--sqL:#d9cbf6;--sqD:#a372e4}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -147,6 +149,33 @@ button:not(.tabs button):active{transform:translateY(2px);box-shadow:inset 0 -1p
 #strip i{font-style:normal;color:var(--mut);margin-left:6px}#strip b{padding:1px 6px;border-radius:5px;cursor:pointer}#strip b.cur{background:#4b2f78}
 #tools{grid-template-columns:repeat(4,1fr)!important}#tools button{font-size:11px!important}
 </style>
+<style>
+#sheet{position:fixed;inset:0;z-index:9;overflow:auto;background:radial-gradient(ellipse at 50% 0,#3b1070 0,#0b0614 55%);padding:0 14px 40px}
+#sheet.hide{display:none}.s-head{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:12px;padding:12px 0;background:#1a0a30ee;margin:0 -14px;padding-inline:14px;font-size:18px;border-bottom:2px solid #7a16d6}
+#sBody{max-width:460px;margin:14px auto;display:flex;flex-direction:column;gap:10px}#sBody>*{flex:none}
+.s-row{text-align:start;padding:14px 14px 18px!important;border:1px solid #7a16d6!important}.s-list{display:flex;flex-direction:column;gap:7px}
+.coach{margin:0;background:#1f1233;border:2px solid #7a16d6;border-radius:16px 16px 4px 16px;padding:12px 14px;font-weight:700;box-shadow:0 0 16px #7a16d666}
+.say{margin:0;text-align:center;font-weight:900;min-height:24px;color:#d5b6ff}
+.mini{display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr);aspect-ratio:1;direction:ltr;border:6px solid #7b3fd0;border-radius:12px;box-shadow:0 0 26px #9b3dff77;cursor:pointer}
+.mini .sq.hint{box-shadow:inset 0 0 0 4px #20c997}
+.bar{height:8px;background:#0f0b18;border-radius:5px;overflow:hidden}.bar i{display:block;height:100%;background:linear-gradient(90deg,#7b3fd0,#e0a8ff)}
+.mem.me{outline:2px solid #c38cff}.mem .row{flex:none}.mem .row button{flex:none;padding:5px 10px 8px}
+#gGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.g-tile{display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 4px 14px!important;border:2px solid #7a16d6!important;border-radius:14px!important;background:linear-gradient(#1a0c2e,#0d0618)!important;font-size:13px}.g-tile b{font-size:26px}
+/* صفحه‌ی براق */
+.sq{box-shadow:inset 0 1px 0 #ffffff55,inset 0 -3px 6px #2a0b5422;background-image:linear-gradient(145deg,#ffffff38,#ffffff00 45%,#1a053514)}
+.sq.check{background:radial-gradient(circle,#ff3b62 25%,#d9467a88 60%,var(--sqD))}
+.frame{box-shadow:0 0 0 2px #e0b8ff66,0 0 28px #9b3dffaa,0 18px 50px #5b21b655;}
+.frame:after{content:"";position:absolute;inset:0;pointer-events:none;z-index:3;background:linear-gradient(115deg,transparent 30%,#ffffff24 46%,#ffffff05 54%,transparent 68%) no-repeat;background-size:250% 100%;background-position:160% 0;animation:shine 7s ease-in-out infinite}
+@keyframes shine{0%,60%{background-position:160% 0}90%,100%{background-position:-60% 0}}
+#dust{position:fixed;inset:0;pointer-events:none;z-index:8;overflow:hidden}
+#dust i{position:absolute;bottom:-10px;border-radius:50%;background:#d79bff;box-shadow:0 0 8px #a62cff;opacity:0;animation:rise linear infinite}
+@keyframes rise{0%{transform:translateY(0);opacity:0}15%{opacity:.7}100%{transform:translateY(-105vh) translateX(30px);opacity:0}}
+.g-play{animation:pulse 2.2s ease-in-out infinite}@keyframes pulse{50%{box-shadow:0 0 38px #c255ff,inset 0 0 34px #7a16d6cc}}
+body:not(.gated) #dust{display:none}
+.nofx #dust,.nofx .frame:after{display:none}.nofx .g-play{animation:none}
+@media (prefers-reduced-motion:reduce){#dust,.frame:after{display:none}.g-play{animation:none}}
+</style>
+<style>#gMenu .g-back{top:-48px;background:rgba(20,8,35,.6);border:0;box-shadow:none;font-size:26px;padding:0 8px;border-radius:10px;width:auto}</style>
 </head>
 <body>
 <!--
@@ -2936,6 +2965,11 @@ function restore() {
 /* ---------- آنلاین: گروه، چت، بازی ---------- */
 const MEMBER = "root.child('darkoGroups/'+$code+'/members/'+auth.uid).exists()";
 const RULES = JSON.stringify({rules:{
+  darkoNames:{'.read':'auth != null',$name:{'.write':"auth != null && auth.token.email === $name + '@darkochess.example.com' && newData.val() === auth.uid"}},
+  darkoFriends:{$uid:{'.read':'auth != null && auth.uid === $uid','.write':'auth != null && auth.uid === $uid'}},
+  darkoOnline:{'.read':'auth != null',$uid:{'.write':'auth != null && auth.uid === $uid'}},
+  darkoInbox:{$uid:{'.read':'auth != null && auth.uid === $uid',$id:{'.write':"auth != null && (auth.uid === $uid || (!data.exists() && newData.child('from').val() === auth.uid))",'.validate':"newData.child('name').isString() && newData.child('name').val().length <= 20 && newData.child('code').isString()"}}},
+  darkoTours:{'.read':'auth != null',$code:{meta:{'.write':'auth != null && !data.exists()'},players:{$uid:{'.write':'auth != null && auth.uid === $uid','.validate':"newData.child('name').isString() && newData.child('score').isNumber()"}}}},
   darkoUsers:{$uid:{'.read':'auth != null && auth.uid === $uid','.write':'auth != null && auth.uid === $uid'}},
   darkoBoard:{'.read':'auth != null','.indexOn':['rating'],$uid:{'.write':'auth != null && auth.uid === $uid','.validate':"newData.child('name').isString() && newData.child('rating').isNumber()"}},
   darkoQueue:{$tc:{'.read':'auth != null','.write':'auth != null'}},
@@ -3033,7 +3067,8 @@ const newCode = () => {
 /* ---------- پیدا کردن حریف ---------- */
 const STALE = 15000;
 const mySeat = () => ({name:profile.name, online:true});
-async function seek() {
+async function seek(ar) {
+  const arenaCode = typeof ar === 'string' ? ar : null;
   if (group && S.playing && !S.over) return toast('الان وسط بازی هستی');
   const [base, inc] = tc;
   try {
@@ -3041,7 +3076,7 @@ async function seek() {
     await cancelSeek();
     if (group) await leaveGroup();
     const me = {uid, name:profile.name, rating:profile.rating, code:newCode()};
-    const q = db.ref('darkoQueue/' + base + '_' + inc);
+    const q = db.ref('darkoQueue/' + (arenaCode ? 'T' + arenaCode : base + '_' + inc));
     const job = seeking = {q, code:me.code};
     showSeek(`در حال جستجوی حریف ${base/60}+${inc}…`);
     let opp = null;
@@ -3058,7 +3093,7 @@ async function seek() {
       await ref.child('meta').set({owner:uid, name:'مسابقه آنلاین', created:Date.now(), match:true});
       await ref.child('members/' + uid).set(mySeat());
       const w = iAmWhite ? me : opp, b = iAmWhite ? opp : me;
-      await ref.child('game').set(newGame(1, {w:w.uid, b:b.uid}, base, inc, {rated:true, ratings:{w:w.rating, b:b.rating}}));
+      await ref.child('game').set(newGame(1, {w:w.uid, b:b.uid}, base, inc, {rated:true, ratings:{w:w.rating, b:b.rating}, tour:arenaCode}));
       matched(opp.code, ref);
     } else {
       q.onDisconnect().remove();
@@ -4188,6 +4223,325 @@ const label = () => q.textContent = `وزیر خودکار: ${autoQ ? 'بله' :
 q.onclick = () => { autoQ = !autoQ; store.set('darkoAutoQ', autoQ ? '1' : '0'); label(); };
 label();
 render();
+})();
+</script>
+<script>
+const TACTICS=[{"f":"rnb1k1nr/pp3ppp/2p5/3p1q2/1b1B4/2N5/PPP1PPPP/R2QKBNR w KQkq - 2 8","s":"d4g7","k":"capture"},{"f":"r3kb1r/ppp1pppp/2n5/5nN1/3P4/8/PPP1BPqP/R1BQK2R w KQkq - 0 10","s":"e2f3","k":"fork"},{"f":"6r1/r2k1p1p/1p2p3/p2pb2p/P1pN4/2P2PP1/1P3P1P/3RR2K w - - 6 24","s":"e1e5","k":"capture"},{"f":"r3kb1r/pppqp1p1/2n1b2p/1B1pnp2/8/1PN1PN2/P1PP1P1P/1RBQR1K1 w kq - 3 11","s":"f3e5","k":"fork"},{"f":"rnb3nr/ppp1kppp/3p2q1/4p2B/4P3/6P1/PPPP1P1P/RNBQK2R b KQ - 1 8","s":"g6e4","k":"fork"},{"f":"r4k1r/pppb1ppp/n2p1n2/1Q2p3/8/P1N3P1/1PPP1P1P/R1BK4 w - - 5 17","s":"b5b7","k":"fork"},{"f":"rnb1kb1r/ppp1p3/2N5/3p2p1/3P4/8/PP2PPP1/RN2KB1R b KQ - 0 13","s":"h8h1","k":"capture"},{"f":"rn2k2r/pp1b1p1p/2p1p1pn/1P6/1b1PN1Nq/2P1B3/P4PPP/R2QKB1R b KQkq - 2 11","s":"h6g4","k":"capture"},{"f":"r1bqk2r/ppppbppp/7n/3P4/3Q1p2/2N4N/PPP1PPPP/R3KB1R w KQkq - 1 7","s":"d4g7","k":"fork"},{"f":"r1q1kbnr/p1pb1pp1/4n3/4Q1Bp/2PN4/3P4/PP2PPPP/R3KB1R b KQkq - 0 14","s":"f7f6","k":"fork"},{"f":"r1q1kbnr/p1pb2p1/4np2/6Bp/2PNQ3/3P4/PP2PPPP/R3KB1R b KQkq - 1 15","s":"f6g5","k":"capture"},{"f":"4r1k1/p1p2p1p/8/2q1N3/1R1Pb1P1/P6N/3P1P1P/4K1R1 b - - 0 25","s":"c5c1","k":"fork"},{"f":"r1b1kb1r/pppp1p1p/5qpn/3Q4/2n2P2/2N4N/PPP1P1PP/1RB1KB1R w Kkq - 3 8","s":"d5c4","k":"capture"},{"f":"r1b2k1r/pp1pn1p1/n2N1p1p/5Q2/8/1PP1P3/P2P4/R1B1K3 b - - 2 19","s":"e7f5","k":"capture"},{"f":"r3kb1r/1pqnppp1/5n1p/2pp1b2/1p1P1B1P/P1N2N2/2PKPPP1/R2Q1B1R w kq - 1 10","s":"f4c7","k":"capture"},{"f":"1r1b2k1/1r1p3p/6pq/2p1p3/1nP1P3/RP1P1P2/1B1Q2PP/R6K w - - 12 41","s":"d2h6","k":"capture"},{"f":"1k4r1/pp3p2/3r1p2/2p2q2/2Np1B1P/1P3P2/P3P3/1R1K1B1R w - - 7 27","s":"f4d6","k":"fork"},{"f":"r3k2r/pp2b1pp/8/1bP5/P1pPp3/7P/2P3P1/RNB3KR w kq - 0 20","s":"a4b5","k":"capture"},{"f":"rnb2k1r/p2p1pp1/8/1Q5p/8/4P2B/1Pq3PP/R1B2RK1 w - - 0 23","s":"b5d5","k":"quiet"},{"f":"rnb2k1r/p2p1pp1/8/7p/8/4P2B/1Pq1Q1PP/R1B2RK1 b - - 1 23","s":"c2e2","k":"capture"},{"f":"r1bqk2r/p1pp1ppp/3bpn2/8/3PP3/2P5/1P3PPP/R1BQKBNR w KQkq - 1 9","s":"e4e5","k":"fork"},{"f":"2r1kb2/5pp1/3p4/p2ppN1r/3P2n1/2P3PB/PP2P2P/2R1K2R b K - 1 20","s":"h5h3","k":"capture"},{"f":"r6r/p2kbppp/2p1p3/1p1pPq2/6n1/N1Q2NP1/PPP1PP1P/1R3RK1 w - - 2 18","s":"f3d4","k":"quiet"},{"f":"r6r/p2kbppp/2p1p3/1p1pq3/3N2n1/N1Q3P1/PPP1PP1P/1R3RK1 w - - 0 19","s":"c3c6","k":"fork"},{"f":"r2qk2r/ppp2ppp/2n2p2/3p1b2/1b1P4/1P5N/P1PBPPPP/R2QKB1R b KQkq - 2 7","s":"c6d4","k":"capture"},{"f":"3k1b1r/p1p1pp2/3n4/5P2/3R3p/1PK2B2/7P/4R3 b - - 1 34","s":"f8g7","k":"quiet"},{"f":"r1b1kb1r/1q3ppp/p1p2n2/2Ppp3/8/PNP1P3/3P1PPP/RNBQK2R b KQkq - 1 11","s":"a8b8","k":"quiet"},{"f":"r1bk1b1r/5ppp/p1p2n2/1qPpp3/8/PNP1P3/3P1PPP/RNBQK2R b KQ - 5 13","s":"a8b8","k":"quiet"},{"f":"r3k2r/pppb1ppp/2n2q2/1BB5/R2pp1Q1/1P6/2PP1PPP/5KNR b kq - 9 13","s":"d7g4","k":"capture"},{"f":"r1b1k2r/pp1p1ppp/2nppn2/q2P4/8/P1N2N2/1PP1PPPP/R2QKB1R w KQkq - 1 8","s":"d5c6","k":"capture"},{"f":"r1b1k3/p2p2p1/1p2ppP1/8/P3PP1p/8/2nKB2P/3R3R w - - 0 24","s":"d2c2","k":"capture"},{"f":"r2qkb1r/pp1bpppp/5n2/2p5/1n1pP3/NPPB1N2/P2P1PPP/R1BQ1RK1 b kq - 0 9","s":"b4d3","k":"capture"},{"f":"r3kb1r/pp1nppp1/q6p/1p1p4/3Pn2P/2NQ4/P1PBPP1P/R3KB1R w KQkq - 3 13","s":"c3d5","k":"capture"},{"f":"4kb1r/pp3pp1/8/4P1pN/Pr5P/5P2/1PK3P1/R6R b k - 2 21","s":"h8h5","k":"capture"},{"f":"8/4Q1bk/pp6/6P1/P2qp1P1/8/2r4B/4R2K b - - 1 39","s":"c2h2","k":"fork"},{"f":"4k3/5pp1/2bQp2r/4P2p/7P/8/6P1/5K2 w - - 11 39","s":"d6c6","k":"fork"},{"f":"3qkb1r/2p2ppp/1rp1pn2/p2p1b2/3P1P2/BPN3P1/P1PQP2P/R3KB1R b KQk - 0 12","s":"f8a3","k":"capture"},{"f":"5k1r/5ppp/1pQ1pn2/3p4/P2q1P2/3P2P1/4P1BP/2K4R w - - 0 24","s":"c6d6","k":"fork"},{"f":"2R3r1/6pp/3Nk3/p1p5/8/5PnP/6P1/K7 w - - 4 33","s":"c8g8","k":"capture"},{"f":"r3kb1r/pp2pp1p/1qp3p1/3pNb2/1n1Pn3/N4P2/PPP1B1PP/R1B1QRK1 b kq - 0 10","s":"b6d4","k":"fork"},{"f":"8/1p6/2pR3r/1p2pkp1/1n2p3/4P1B1/PPP3P1/1K6 w - - 0 34","s":"d6h6","k":"capture"},{"f":"r1bqkb1r/pp2pppp/3p3n/2p1P1N1/1nB5/2N2Q2/PPPP1PPP/R1B1K1R1 b Qkq - 5 8","s":"b4c2","k":"fork"},{"f":"r1bqkb1r/pp2pppp/3p3n/2p1P1N1/2B5/2N2Q2/PPnP1PPP/R1BK2R1 b kq - 1 9","s":"c2a1","k":"capture"},{"f":"rnbqkb1r/p2pppp1/1p6/2pnQ3/8/4PN2/PPPP1P1P/RNB1KB1R w KQkq - 0 7","s":"e5d5","k":"capture"},{"f":"r2qk2r/p2p2p1/bpn1p3/5p2/1b6/4QN2/P1PN1P1P/R1B1KB1R w KQkq - 2 14","s":"f1a6","k":"capture"},{"f":"r1bqkbr1/ppppp1p1/3n1p2/2n4p/4P2Q/N1P4N/PP1P1PPP/R1B1KB1R w KQq - 2 9","s":"h4h5","k":"fork"},{"f":"rnb2k1r/5ppp/1q6/2Pp1p2/1p3P2/4K2P/P1PB2P1/1R1Q1B1R w - - 0 18","s":"c5b6","k":"capture"},{"f":"1r1qkb1r/2p3pp/p4n2/3p1b2/8/4BN2/PPQ1PPPP/R3KB1R w KQk - 1 13","s":"c2f5","k":"capture"},{"f":"2r2k2/p5p1/6b1/1p3n2/N2p1BPP/5P2/PPnN1K2/7R w - - 1 26","s":"g4f5","k":"capture"},{"f":"3n2k1/8/6pP/pr2Bb2/p1N5/P2p1P2/1P3K2/6R1 w - - 8 41","s":"h6h7","k":"fork"},{"f":"r3k2r/p1p2ppp/1p6/4Pb2/N2P1Nn1/b6P/P3BPP1/1R2K2R b Kkq - 0 20","s":"f5b1","k":"capture"},{"f":"r1bqkbnr/p3pppp/1p6/2p1n3/2Pp4/P2P1N2/1P1BPPPP/RN1QKB1R w KQkq - 1 7","s":"f3e5","k":"capture"},{"f":"rnq1kb1r/ppBn1ppp/8/3p4/3N4/P2P1bP1/1PP1P2P/RN1QKB1R b KQkq - 0 9","s":"f3h1","k":"capture"},{"f":"2b4r/1p5p/6k1/2r1p3/p4p2/P1PN4/RP1P2PP/2B3K1 w - - 1 31","s":"d3c5","k":"capture"},{"f":"qr2r2k/p5p1/1n1bpp2/8/b1pPB3/2B1N1P1/R1Q2P1P/5KR1 w - - 7 33","s":"a2a4","k":"capture"},{"f":"r2qkb1r/ppp2ppp/2n2n2/3ppb2/7P/1PNBPN2/P1PP1PP1/R1BQK2R b KQkq - 2 6","s":"e5e4","k":"fork"},{"f":"rn2kb1r/ppp1pppp/2q5/8/3Pn1b1/2N2N2/PP2BPPP/R1BQK2R w KQkq - 3 9","s":"e2b5","k":"quiet"},{"f":"1r4k1/p1p1qppp/Bp2b3/3p4/P2n4/5Q2/1PP2PPP/4RRK1 b - - 1 24","s":"d4f3","k":"fork"},{"f":"r4rk1/pp3ppp/4b3/q1ppP3/1b1N1Q2/P5P1/1PP1PP1P/R2K1B1R w - - 1 14","s":"d4b3","k":"quiet"},{"f":"r2q1kr1/p1p2ppp/Q2bbn2/nB6/4p3/2N1B3/PPP2PPP/R3K1NR w KQ - 5 12","s":"a6a5","k":"capture"},{"f":"1q1k1b1r/1p1b1p2/5np1/3pp2p/p1nPP2P/2Q2N2/PPP2PP1/R3KBR1 b Q - 1 18","s":"f6e4","k":"capture"},{"f":"r5k1/pp1r1pbp/2p5/2Q1Pp1n/P6B/2N4P/2q2PP1/1R3RK1 w - - 4 20","s":"f1c1","k":"quiet"},{"f":"r4k1r/1Qp2p2/8/p1P5/8/P2q1PKp/7P/2R3R1 w - - 3 38","s":"b7a8","k":"fork"},{"f":"r1bq1rk1/3p3p/1p1p2p1/p2P1p2/2Q1Pp2/1P5P/P1P1RPPN/3R2K1 b - - 1 21","s":"c8a6","k":"quiet"},{"f":"r3k2r/ppp2ppp/4p3/3pPb2/6q1/b2P1N2/P2BK2P/R2Q1BR1 b kq - 1 13","s":"f5d3","k":"fork"},{"f":"r3k2r/ppp2ppp/4p3/3pP3/6q1/b2K1N2/P2B3P/R2Q1BR1 b kq - 0 14","s":"g4c4","k":"fork"},{"f":"r1b3k1/p1Qn1rp1/1p4p1/4p1Np/8/3PP3/PPP3PP/4b1KR w - - 0 25","s":"c7c4","k":"fork"},{"f":"1rbQ4/3n1kp1/1p1P2p1/p1b4p/8/8/PPP3PP/5K1R b - - 2 34","s":"c8a6","k":"fork"}];
+/* ---------- تورنمنت، دوستان، درس‌ها، تاکتیک، جایزه‌ی روزانه ---------- */
+const HUB = (() => {
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+const btn = (text, fn, cls) => { const b = el('button', cls || '', text); b.type = 'button'; b.onclick = fn; return b; };
+const sheet = el('div'); sheet.id = 'sheet'; sheet.className = 'hide';
+sheet.innerHTML = '<div class="s-head"><button id="sClose">✕</button><b id="sTitle"></b></div><div id="sBody"></div>';
+document.body.append(sheet);
+let timers = [], subsH = [];
+function clearSheet() { timers.forEach(clearInterval); timers = []; subsH.forEach(([r, f]) => r.off('value', f)); subsH = []; $('sBody').innerHTML = ''; }
+function open(title) { clearSheet(); $('sTitle').textContent = title; sheet.classList.remove('hide'); sheet.scrollTop = 0; return $('sBody'); }
+const shut = () => { clearSheet(); sheet.classList.add('hide'); };
+$('sClose').onclick = shut;
+const toBoard = () => { shut(); $('gate').classList.add('hide'); document.body.classList.remove('gated'); tab('new'); scrollTo(0, 0); };
+const fail = e => toast(/permission|denied/i.test(e.message + e.code) ? 'دسترسی رد شد: قوانین جدید Firebase را Publish کن.' : e.message);
+const listen = (ref, fn) => { const f = s => fn(s.val()); ref.on('value', f, fail); subsH.push([ref, f]); };
+const day = () => new Date().toLocaleDateString('en-CA');
+Object.assign(stats, {tactics:stats.tactics || [], lessons:stats.lessons || [], tCount:stats.tCount || 0, streakDays:stats.streakDays || 0, quests:stats.quests || null, lastDay:stats.lastDay || ''});
+
+/* ===== صفحه‌ی کوچک برای درس و تاکتیک ===== */
+function mini(box, fen, onMove) {
+  const g = new Chess(fen), flip = g.turn() === 'b';
+  const board = el('div', 'mini'), cellsM = {};
+  let pick = null, locked = false, last = null;
+  for (let i = 0; i < 64; i++) {
+    const r = i >> 3, c = i % 8, file = flip ? 7 - c : c, rank = flip ? r + 1 : 8 - r, sq = FILES[file] + rank;
+    const d = el('div'); d.dataset.sq = sq; cellsM[sq] = d; d.base = 'sq' + ((file + rank) % 2 ? ' d' : ''); board.append(d);
+  }
+  function draw() {
+    const legal = pick ? g.moves({square:pick, verbose:true}).map(m => m.to) : [];
+    for (const sq in cellsM) {
+      const d = cellsM[sq], p = g.get(sq);
+      d.className = d.base + (pick === sq ? ' sel' : '') + (legal.includes(sq) ? (p ? ' cap' : ' dot') : '') + (last && (last.from === sq || last.to === sq) ? ' last' : '');
+      d.innerHTML = p ? piece(p.color + p.type) : '';
+    }
+  }
+  board.onclick = e => {
+    const d = e.target.closest('.sq'); if (!d || locked) return;
+    const sq = d.dataset.sq, p = g.get(sq);
+    if (pick && g.moves({square:pick, verbose:true}).some(m => m.to === sq)) {
+      const m = g.move({from:pick, to:sq, promotion:'q'}); pick = null; last = m; draw(); sound(m.captured ? 'capture' : 'move');
+      onMove(m, g, {undo:() => { locked = true; setTimeout(() => { g.undo(); last = null; locked = false; draw(); }, 650); }, lock:() => locked = true});
+      return;
+    }
+    pick = p && p.color === g.turn() ? sq : null; draw();
+  };
+  box.append(board); draw();
+  return {hint:sq => cellsM[sq].classList.add('hint')};
+}
+
+/* ===== درس‌ها ===== */
+const LESSONS = [
+  ['رخ','رخ فقط افقی و عمودی حرکت می‌کند. پیاده‌ی سیاه را بزن.','4k3/8/8/3p4/8/8/8/3RK3 w - - 0 1',['d1d5']],
+  ['فیل','فیل فقط مورب می‌رود و رنگ خانه‌اش عوض نمی‌شود. رخ را بزن.','4k3/8/7r/8/8/8/8/2B1K3 w - - 0 1',['c1h6']],
+  ['اسب','اسب «L» می‌پرد و از روی مهره‌ها رد می‌شود. وزیر را بزن.','4k3/8/8/8/8/5q2/3PPP2/4K1N1 w - - 0 1',['g1f3']],
+  ['وزیر','وزیر هم مثل رخ می‌رود هم مثل فیل. اسب بی‌دفاع را بزن.','4k3/8/8/7n/8/8/8/3QK3 w - - 0 1',['d1h5']],
+  ['پیاده','پیاده جلو می‌رود ولی مورب می‌زند. اسب را بزن.','4k3/8/8/3n4/4P3/8/8/4K3 w - - 0 1',['e4d5']],
+  ['کیش','شاهت کیش است! با حرکت دادن شاه یا دفع حمله فرار کن.','4k3/8/8/8/8/8/5P2/r3K3 w - - 0 1',null],
+  ['قلعه','اگر شاه و رخ تکان نخورده باشند و راه خالی و امن باشد، شاه دو خانه به سمت رخ می‌رود. قلعه‌ی کوچک کن.','4k3/8/8/8/8/8/5PPP/4K2R w K - 0 1',['e1g1']],
+  ['آن‌پاسان','پیاده‌ی سیاه همین الان دو خانه جلو آمد. آن را «در حال عبور» بزن.','4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 1',['e5d6']],
+  ['ارتقا','پیاده‌ای که به آخر برسد وزیر می‌شود. ارتقا بده.','8/P6k/8/8/8/8/8/4K3 w - - 0 1',['a7a8']],
+  ['مات ردیف آخر','شاه سیاه پشت پیاده‌هایش گیر افتاده. ماتش کن.','6k1/5ppp/8/8/8/8/8/R3K3 w - - 0 1',['a1a8']],
+  ['چنگال','با اسب هم‌زمان به شاه و وزیر حمله کن.','4k3/1q6/8/8/4N3/8/8/4K3 w - - 0 1',['e4d6']],
+  ['سیخ','به شاه کیش بده تا بعدش وزیرِ پشت سرش را بزنی.','4q3/8/4k3/8/8/8/8/R3K3 w - - 0 1',null]
+];
+LESSONS[5][3] = new Chess(LESSONS[5][2]).moves({verbose:true}).map(m => m.from + m.to);
+LESSONS[11][2] = '4q3/8/8/4k3/8/8/8/R5K1 w - - 0 1'; LESSONS[11][3] = ['a1e1'];
+function lessons() {
+  const box = open('📚 درس‌ها');
+  box.append(el('p', 'mut', `${stats.lessons.length} از ${LESSONS.length} درس تمام شده`));
+  LESSONS.forEach(([name], i) => box.append(btn(`${stats.lessons.includes(i) ? '✅' : '▫️'} ${i + 1}. ${name}`, () => lesson(i), 's-row')));
+}
+function lesson(i) {
+  const [name, text, fen, ok] = LESSONS[i], box = open(`📚 ${name}`);
+  box.append(el('p', 'coach', `🧙 ${text}`));
+  const msg = el('p', 'say');
+  mini(box, fen, (m, g, ctl) => {
+    if (!ok.includes(m.from + m.to)) { msg.textContent = '❌ دوباره امتحان کن'; ctl.undo(); return; }
+    ctl.lock(); msg.textContent = '✅ عالی بود!';
+    if (!stats.lessons.includes(i)) { stats.lessons.push(i); stats.xp += 15; reward(); }
+    box.append(btn(i + 1 < LESSONS.length ? 'درس بعدی ←' : 'پایان درس‌ها 🎓', () => i + 1 < LESSONS.length ? lesson(i + 1) : lessons(), 'pri'));
+    sound('start');
+  });
+  box.append(msg, btn('فهرست درس‌ها', lessons));
+}
+
+/* ===== تاکتیک ===== */
+const KINDS = {fork:['🍴','چنگال و حمله‌ی دوگانه'], capture:['🎯','مهره‌ی بی‌دفاع و تعویض سودمند'], check:['⚡','کیشِ سرنوشت‌ساز'], quiet:['🤫','حرکت آرام و زیرکانه']};
+function tactics() {
+  const box = open('🧠 معمای تاکتیکی');
+  box.append(el('p', 'mut', `حل‌شده: ${stats.tactics.length} از ${TACTICS.length}. بهترین حرکت را پیدا کن تا برتری بزرگ بگیری.`));
+  for (const [k, [icon, name]] of Object.entries(KINDS)) {
+    const all = TACTICS.map((t, i) => i).filter(i => TACTICS[i].k === k); if (!all.length) continue;
+    box.append(btn(`${icon} ${name} (${all.filter(i => stats.tactics.includes(i)).length}/${all.length})`, () => tactic(k), 's-row'));
+  }
+}
+function tactic(kind, prev) {
+  const all = TACTICS.map((t, i) => i).filter(i => TACTICS[i].k === kind);
+  const fresh = all.filter(i => !stats.tactics.includes(i) && i !== prev), from = fresh.length ? fresh : all;
+  const i = from[Math.random() * from.length | 0], t = TACTICS[i], box = open(`${KINDS[kind][0]} ${KINDS[kind][1]}`);
+  box.append(el('p', 'coach', `نوبت ${cname(t.f.split(' ')[1])} است. بهترین حرکت کدام است؟`));
+  const msg = el('p', 'say'); let failed = false;
+  const m = mini(box, t.f, (mv, g, ctl) => {
+    if (mv.from + mv.to !== t.s.slice(0, 4)) { failed = true; msg.textContent = '❌ حرکت بهتری هست'; ctl.undo(); return; }
+    ctl.lock(); msg.textContent = `✅ درست! ${mv.san}`; sound('start');
+    if (!stats.tactics.includes(i)) { stats.tactics.push(i); stats.xp += failed ? 5 : 15; }
+    stats.tCount++; reward(); box.append(btn('معمای بعدی ←', () => tactic(kind, i), 'pri'));
+  });
+  box.append(msg, btn('💡 راهنما', () => { failed = true; m.hint(t.s.slice(0, 2)); }), btn('بازگشت', tactics));
+}
+
+/* ===== جایزه و مأموریت روزانه ===== */
+function daily() {
+  if (stats.lastDay !== day()) {
+    const yesterday = new Date(Date.now() - 864e5).toLocaleDateString('en-CA');
+    stats.streakDays = stats.lastDay === yesterday ? stats.streakDays + 1 : 1; stats.lastDay = day();
+    stats.quests = {base:{wins:stats.wins, t:stats.tCount, l:stats.lessons.length}, done:[]};
+    keep();
+  }
+  return stats.quests;
+}
+const QUESTS = [['یک بازی ببر', q => stats.wins - q.base.wins, 1, 40], ['۳ معمای تاکتیکی حل کن', q => stats.tCount - q.base.t, 3, 30], ['یک درس تازه تمام کن', q => stats.lessons.length - q.base.l, 1, 20]];
+function quests() {
+  const q = daily(), box = open('🎁 مأموریت‌های روزانه');
+  box.append(el('p', 'coach', `🔥 ${stats.streakDays} روز پشت سر هم`));
+  QUESTS.forEach(([name, value, goal, xp], i) => {
+    const v = Math.min(goal, value(q)), card = el('div', 'card');
+    card.append(el('b', '', `${name} · ${xp} XP`));
+    const bar = el('div', 'bar'); bar.append(el('i')); bar.firstChild.style.width = v / goal * 100 + '%'; card.append(bar);
+    const got = q.done.includes(i), b = btn(got ? '✅ دریافت شد' : v >= goal ? 'دریافت جایزه' : `${v} از ${goal}`, () => { q.done.push(i); stats.xp += xp; party(); sound('start'); reward(); quests(); }, v >= goal && !got ? 'pri' : '');
+    b.disabled = got || v < goal; card.append(b); box.append(card);
+  });
+}
+
+/* ===== دوستان و دعوت مستقیم ===== */
+let inboxRef = null, inboxFn = null, onlineRef = null;
+async function social() {
+  if (!uid || !profile) return;
+  try {
+    await db.ref('darkoNames/' + profile.name).set(uid);
+    onlineRef = db.ref('darkoOnline/' + uid); onlineRef.onDisconnect().remove(); await onlineRef.set(true);
+    inboxRef = db.ref('darkoInbox/' + uid);
+    inboxFn = s => {
+      const list = Object.entries(s.val() || {});
+      for (const [id, v] of list) {
+        if (Date.now() + offset - v.t > 120000) { db.ref(`darkoInbox/${uid}/${id}`).remove(); continue; }
+        if ($('modal').classList.contains('on')) return;
+        sound('start');
+        const drop = () => db.ref(`darkoInbox/${uid}/${id}`).remove();
+        modal(`⚔️ ${String(v.name).slice(0, 20)} تو را به بازی دعوت کرد`, [['قبول', () => { drop(); accept(String(v.code)); }], ['رد', drop]]);
+        return;
+      }
+    };
+    inboxRef.on('value', inboxFn, () => {});
+  } catch (e) { console.warn('social', e); }
+}
+function unsocial() { if (inboxRef) inboxRef.off('value', inboxFn); inboxRef = null; }
+async function free() {
+  if (group && S.playing && !S.over) { toast('اول بازی فعلی را تمام کن'); return false; }
+  await cancelSeek(); if (group) await leaveGroup(); return true;
+}
+async function accept(code) {
+  try {
+    if (!/^[A-Z0-9]{6}$/.test(code) || !(await free())) return;
+    const ref = db.ref('darkoGroups/' + code);
+    if (!(await ref.child('meta').get()).exists()) return toast('این دعوت دیگر معتبر نیست');
+    await ref.child('members/' + uid).set(mySeat());
+    toBoard(); attach(code, ref); sit('b');
+  } catch (e) { fail(e); }
+}
+async function invite(fid, name) {
+  try {
+    if (!(await free())) return;
+    const code = newCode(), ref = db.ref('darkoGroups/' + code), [base, inc] = tc;
+    await ref.child('meta').set({owner:uid, name:'بازی دوستانه', created:Date.now()});
+    await ref.child('members/' + uid).set(mySeat());
+    await ref.child('game').set(newGame(1, {w:uid}, base, inc));
+    await db.ref(`darkoInbox/${fid}/i${Date.now()}${uid.slice(0, 4)}`).set({from:uid, name:profile.name, code, t:Date.now() + offset});
+    toBoard(); attach(code, ref); toast(`دعوت برای ${name} فرستاده شد`);
+  } catch (e) { fail(e); }
+}
+async function friends() {
+  const box = open('👥 دوستان');
+  try { await needLogin(); } catch (e) { return fail(e); }
+  const input = el('input'); input.placeholder = 'نام کاربری دوستت'; input.dir = 'ltr'; input.maxLength = 16;
+  const list = el('div', 's-list');
+  box.append(el('p', 'mut', `زمان بازی دعوتی: ${tc[0] / 60}+${tc[1]} (از منو عوض می‌شود)`), input, btn('➕ افزودن دوست', async () => {
+    const name = input.value.trim().toLowerCase();
+    if (!/^[a-z0-9_]{3,16}$/.test(name)) return toast('نام کاربری درست نیست');
+    try {
+      const snap = await db.ref('darkoNames/' + name).get();
+      if (!snap.exists()) return toast('پیدا نشد. دوستت باید یک‌بار وارد نسخه‌ی جدید شده باشد.');
+      if (snap.val() === uid) return toast('این خودت هستی 🙂');
+      await db.ref(`darkoFriends/${uid}/${snap.val()}`).set(name); input.value = ''; toast('اضافه شد');
+    } catch (e) { fail(e); }
+  }, 'pri'), list, btn('🔗 کپی لینک دعوت به سایت', () => copy(`بیا توی DARKO CHESS با هم شطرنج بازی کنیم! اسم من: ${profile.name}\nhttps://beatgamesorg.github.io/Darko-chess/`)));
+  let mine = {}, online = {};
+  const draw = () => {
+    list.innerHTML = '';
+    for (const [fid, name] of Object.entries(mine)) {
+      const row = el('div', 'mem');
+      row.append(el('span', '', `${online[fid] ? '🟢' : '⚪'} ${name}`));
+      const actions = el('span', 'row');
+      actions.append(btn('⚔️ دعوت', () => invite(fid, name), 'pri'), btn('✕', () => db.ref(`darkoFriends/${uid}/${fid}`).remove().catch(fail)));
+      row.append(actions); list.append(row);
+    }
+    if (!list.children.length) list.append(el('p', 'mut', 'هنوز دوستی اضافه نکرده‌ای.'));
+  };
+  draw();
+  listen(db.ref('darkoFriends/' + uid), v => { mine = v || {}; draw(); });
+  listen(db.ref('darkoOnline'), v => { online = v || {}; draw(); });
+}
+
+/* ===== تورنمنت (آرنا) ===== */
+const remain = ms => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`;
+async function tournaments() {
+  const box = open('🏆 تورنمنت‌ها');
+  try { await needLogin(); } catch (e) { return fail(e); }
+  const name = el('input'); name.placeholder = 'اسم تورنمنت'; name.maxLength = 30;
+  const time = el('select'); [[180, 0], [180, 2], [300, 0], [600, 0]].forEach(([b, i]) => time.add(new Option(`${b / 60}+${i}`, b + '_' + i)));
+  const long = el('select'); [15, 30, 60].forEach(n => long.add(new Option(`${n} دقیقه`, n)));
+  const list = el('div', 's-list');
+  const row = el('div', 'row'); row.append(time, long);
+  box.append(el('p', 'mut', 'آرنا: تا پایان وقت هر چند بازی خواستی انجام بده. برد ۲ امتیاز، مساوی ۱.'), list, el('h3', '', 'ساخت تورنمنت'), name, row, btn('ساختن', async () => {
+    try {
+      const code = newCode(), [base, inc] = time.value.split('_').map(Number), ends = Date.now() + offset + long.value * 60000;
+      await db.ref(`darkoTours/${code}/meta`).set({name:name.value.trim() || 'آرنای ' + profile.name, owner:uid, base, inc, ends});
+      arena(code);
+    } catch (e) { fail(e); }
+  }, 'pri'), btn('🌍 جدول امتیازهای آنلاین', () => { shut(); $('gBack').click(); tab('me'); $('boardBtn').click(); setTimeout(() => $('boardBtn').scrollIntoView({behavior:'smooth'}), 150); }));
+  listen(db.ref('darkoTours'), all => {
+    list.innerHTML = '';
+    const open_ = Object.entries(all || {}).filter(([, t]) => t.meta && t.meta.ends > Date.now() + offset).sort((a, b) => a[1].meta.ends - b[1].meta.ends).slice(0, 20);
+    for (const [code, t] of open_) list.append(btn(`🏆 ${String(t.meta.name).slice(0, 30)} · ${t.meta.base / 60}+${t.meta.inc} · ${Object.keys(t.players || {}).length} نفر · ${remain(t.meta.ends - Date.now() - offset)}`, () => arena(code), 's-row'));
+    if (!open_.length) list.append(el('p', 'mut', 'الان تورنمنت فعالی نیست. یکی بساز!'));
+  });
+}
+function arena(code) {
+  const box = open('🏆 آرنا'), head = el('p', 'coach'), table = el('div', 's-list');
+  let meta = null, players = {};
+  const play = btn('⚔️ شروع بازی در تورنمنت', async () => {
+    if (!meta || meta.ends <= Date.now() + offset) return toast('وقت تورنمنت تمام شده');
+    try {
+      if (!(await free())) return;
+      await db.ref(`darkoTours/${code}/players/${uid}`).transaction(p => p || {name:profile.name, score:0, games:0});
+      tc = [meta.base, meta.inc]; toBoard(); seek(code);
+    } catch (e) { fail(e); }
+  }, 'pri big');
+  box.append(head, play, table, btn('🔗 کپی دعوت', () => copy(`بیا تورنمنت DARKO CHESS! اسمش: ${meta ? meta.name : ''}\nhttps://beatgamesorg.github.io/Darko-chess/`)), btn('بازگشت', tournaments));
+  const draw = () => {
+    if (!meta) return;
+    const ms = meta.ends - Date.now() - offset;
+    head.textContent = `${meta.name} · ${meta.base / 60}+${meta.inc} · ${ms > 0 ? '⏳ ' + remain(ms) : 'تمام شد'}`;
+    play.disabled = ms <= 0;
+    table.innerHTML = '';
+    Object.entries(players).sort((a, b) => b[1].score - a[1].score || a[1].games - b[1].games).forEach(([id, p], i) => {
+      const r = el('div', 'mem' + (id === uid ? ' me' : ''));
+      r.append(el('span', '', `${['🥇', '🥈', '🥉'][i] || i + 1 + '.'} ${p.name}`), el('b', '', `${p.score} امتیاز · ${p.games} بازی`)); table.append(r);
+    });
+    if (!table.children.length) table.append(el('p', 'mut', 'هنوز کسی وارد نشده.'));
+  };
+  listen(db.ref(`darkoTours/${code}/meta`), v => { meta = v; draw(); });
+  listen(db.ref(`darkoTours/${code}/players`), v => { players = v || {}; draw(); });
+  timers.push(setInterval(draw, 1000));
+}
+const record0 = record;
+record = function (g) {
+  record0(g);
+  const c = g.seats?.w === uid ? 'w' : g.seats?.b === uid ? 'b' : null;
+  if (!g.over || !g.tour || !c || g.result === 'بازی لغو شد.') return;
+  const key = group + ':' + g.round;
+  db.ref(`darkoTours/${g.tour}/players/${uid}`).transaction(p => {
+    if (!p) return p;
+    if (p.last === key) return;
+    p.score += !g.winner ? 1 : g.winner === c ? 2 : 0; p.games++; p.last = key; return p;
+  }, undefined, false);
+};
+
+/* ===== تنظیمات ===== */
+let fx = store.get('darkoFx') !== '0';
+const dust = el('div'); dust.id = 'dust';
+for (let i = 0; i < 16; i++) { const s = el('i'); s.style.cssText = `left:${Math.random() * 100}%;animation-delay:-${Math.random() * 14}s;animation-duration:${9 + Math.random() * 9}s;width:${3 + Math.random() * 4}px;height:${3 + Math.random() * 4}px`; dust.append(s); }
+document.body.append(dust);
+const applyFx = () => document.body.classList.toggle('nofx', !fx);
+applyFx();
+let installEvent = null;
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvent = e; });
+function settings() {
+  const box = open('⚙️ تنظیمات');
+  const sw = (label, on, fn) => box.append(btn(`${label}: ${on ? 'روشن' : 'خاموش'}`, () => { fn(); settings(); }, 's-row'));
+  sw('✨ جلوه‌های فانتزی', fx, () => { fx = !fx; store.set('darkoFx', fx ? '1' : '0'); applyFx(); });
+  sw('🔊 صدا', !muted, () => $('mute').click());
+  box.append(btn('📲 نصب روی گوشی', async () => {
+    if (installEvent) { installEvent.prompt(); installEvent = null; }
+    else toast('در Chrome منوی ⋮ را بزن و «Add to Home screen» را انتخاب کن.');
+  }, 's-row'), btn('📤 معرفی بازی به دوستان', () => {
+    const data = {title:'DARKO CHESS', text:'بیا شطرنج بازی کنیم ♟️', url:'https://beatgamesorg.github.io/Darko-chess/'};
+    navigator.share ? navigator.share(data).catch(() => {}) : copy(`${data.text}\n${data.url}`);
+  }, 's-row'));
+}
+
+/* ===== دکمه‌های منو ===== */
+const grid = el('div'); grid.id = 'gGrid';
+for (const [icon, label, fn, id] of [['👥','دوستان',friends,'hFriends'], ['📚','درس‌ها',lessons,'hLessons'], ['🧠','تاکتیک',tactics,'hTactics'], ['🎁','مأموریت',quests,'hQuests'], ['👤','پروفایل',() => { shut(); $('gate').classList.add('hide'); document.body.classList.remove('gated'); tab('me'); $('p-me').scrollIntoView(); },'hMe'], ['⚙️','تنظیمات',settings,'hSettings']]) {
+  const b = btn('', fn, 'g-tile'); b.id = id; b.append(el('b', '', icon), el('span', '', label)); grid.append(b);
+}
+$('gHello').before(grid);
+$('gCup').onclick = tournaments;
+$('gCup').querySelector('span').textContent = 'تورنمنت‌ها';
+
+const onUser0 = onUser;
+onUser = async function (u) { unsocial(); if (!u) { onlineRef && onlineRef.remove().catch(() => {}); shut(); } await onUser0(u); if (u) { daily(); social(); } };
+if (uid && profile) social();
+daily();
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+return {LESSONS};
 })();
 </script>
 </body>
