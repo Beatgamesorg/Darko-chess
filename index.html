@@ -195,6 +195,13 @@ body:not(.gated) #dust{display:none}
 body{padding-bottom:64px}body.gated #nav{display:none}
 #gGuest,#gGuest2{margin-top:12px;font-size:15px}
 </style>
+<style>
+.actions{position:static;grid-template-columns:repeat(5,1fr)}
+.actions button{font-size:11px!important;padding:6px 0 10px!important;white-space:nowrap}
+.actions button b{display:block;font-size:20px;line-height:26px;font-weight:400}
+#tools:not(.open){display:none!important}
+#tools{grid-template-columns:repeat(3,1fr)!important}
+</style>
 </head>
 <body>
 <!--
@@ -4580,6 +4587,34 @@ return {LESSONS};
     nav.append(b);
   }
   document.body.append(nav);
+})();
+</script>
+<script>
+/* نوار دکمه‌های مرتب، لرزش حرکت و روشن ماندن صفحه */
+(() => {
+  const q = id => document.getElementById(id), tools = q('tools');
+  const more = document.createElement('button'); more.id = 'bMore'; more.type = 'button';
+  tools.prepend(q('bFlip'));
+  q('bResign').parentNode.append(more);
+  for (const [id, icon, label] of [['bDraw','½','مساوی'], ['bResign','⚑','تسلیم'], ['bUndo','↩','برگشت'], ['bHint','💡','راهنما'], ['bMore','⋯','بیشتر']])
+    q(id).innerHTML = `<b>${icon}</b>${label}`;
+  more.onclick = () => tools.classList.toggle('open');
+
+  let count = S.moves.length, state = S, lock = null;
+  const render0 = render;
+  render = function () {
+    render0.apply(this, arguments);
+    if (S === state && S.moves.length === count + 1 && !document.body.classList.contains('nofx') && navigator.userActivation?.hasBeenActive) navigator.vibrate?.(20);
+    state = S; count = S.moves.length;
+  };
+  const awake = async () => {
+    const want = !!S.turnAt && !S.over && !document.hidden;
+    try {
+      if (want && !lock) { lock = await navigator.wakeLock?.request('screen') || null; lock?.addEventListener('release', () => lock = null); }
+      else if (!want && lock) { await lock.release(); lock = null; }
+    } catch (e) { lock = null; }
+  };
+  setInterval(awake, 3000);
 })();
 </script>
 </body>
