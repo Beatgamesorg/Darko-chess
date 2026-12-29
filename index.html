@@ -86,7 +86,14 @@ footer{text-align:center;color:var(--mut);font-size:10px;padding:8px}
 body.puzzle .clock{visibility:hidden}body.coord .co{display:none}
 .confetti{position:fixed;top:0;width:8px;height:13px;z-index:20;pointer-events:none}
 </style>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;700;900&display=swap">
+<style>
+@font-face{font-family:Vazirmatn;font-weight:400;font-display:swap;src:url(lib/vazirmatn-arabic-400-normal.woff2) format('woff2');unicode-range:U+0600-06FF,U+0750-077F,U+200C-200E,U+2010-2011,U+FB50-FDFF,U+FE70-FEFF}
+@font-face{font-family:Vazirmatn;font-weight:400;font-display:swap;src:url(lib/vazirmatn-latin-400-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+2000-206F,U+2190-21FF}
+@font-face{font-family:Vazirmatn;font-weight:700;font-display:swap;src:url(lib/vazirmatn-arabic-700-normal.woff2) format('woff2');unicode-range:U+0600-06FF,U+0750-077F,U+200C-200E,U+2010-2011,U+FB50-FDFF,U+FE70-FEFF}
+@font-face{font-family:Vazirmatn;font-weight:700;font-display:swap;src:url(lib/vazirmatn-latin-700-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+2000-206F,U+2190-21FF}
+@font-face{font-family:Vazirmatn;font-weight:900;font-display:swap;src:url(lib/vazirmatn-arabic-900-normal.woff2) format('woff2');unicode-range:U+0600-06FF,U+0750-077F,U+200C-200E,U+2010-2011,U+FB50-FDFF,U+FE70-FEFF}
+@font-face{font-family:Vazirmatn;font-weight:900;font-display:swap;src:url(lib/vazirmatn-latin-900-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+2000-206F,U+2190-21FF}
+</style>
 <style>
 body.gated{overflow:hidden}
 #gate{position:fixed;inset:0;z-index:8;overflow:auto;color:#eee8f7;font-family:Vazirmatn,Tahoma,sans-serif;background:
@@ -176,6 +183,18 @@ body:not(.gated) #dust{display:none}
 @media (prefers-reduced-motion:reduce){#dust,.frame:after{display:none}.g-play{animation:none}}
 </style>
 <style>#gMenu .g-back{top:-48px;background:rgba(20,8,35,.6);border:0;box-shadow:none;font-size:26px;padding:0 8px;border-radius:10px;width:auto}</style>
+<style>
+/* روان‌سازی: انیمیشن‌های همیشگی حذف شدند */
+#dust,.frame:after{display:none!important}.g-play{animation:none!important}
+.sq{box-shadow:none;background-image:linear-gradient(145deg,#ffffff30,#ffffff00 50%,#1a05350f)}
+.frame{box-shadow:0 0 0 2px #e0b8ff66,0 0 14px #9b3dff88}
+.sq.hint{box-shadow:inset 0 0 0 4px #20c997}
+#nav{position:fixed;bottom:0;left:0;right:0;z-index:7;display:flex;background:#120a1f;border-top:1px solid #7a16d6;padding-bottom:env(safe-area-inset-bottom)}
+#nav button{flex:1;background:none!important;box-shadow:none!important;border:0;border-radius:0!important;padding:6px 0;font-size:11px;color:#cdb8ee}
+#nav b{display:block;font-size:20px}
+body{padding-bottom:64px}body.gated #nav{display:none}
+#gGuest,#gGuest2{margin-top:12px;font-size:15px}
+</style>
 </head>
 <body>
 <!--
@@ -3004,7 +3023,7 @@ async function boot() {
     if (!raw) { $('cfgBox').open = true; throw Error('اول تنظیم سرور آنلاین را انجام بده (پایین همین صفحه).'); }
     cfg = parseConfig(raw);
   }
-  if (!window.firebase) for (const n of ['app','auth','database']) if (!window.firebase?.[n]) await script(`https://www.gstatic.com/firebasejs/10.12.2/firebase-${n}-compat.js`);
+  if (!window.firebase) for (const n of ['app','auth','database']) if (!window.firebase?.[n]) await script(`lib/firebase-${n}-compat.js`);
   fb = window.firebase;
   if (!fb.apps.length) fb.initializeApp(cfg);
   db = fb.database();
@@ -3785,10 +3804,11 @@ function screen(id) {
   gate.classList.remove('hide'); document.body.classList.add('gated'); gate.scrollTop = 0;
 }
 function close() { gate.classList.add('hide'); document.body.classList.remove('gated'); resume(); scrollTo(0, 0); }
+let guest = false;
 function menu() {
-  if (!profile) return form(false);
+  if (!profile && !guest) return form(false);
   pause(); screen('gMenu');
-  $('gHello').textContent = `سلام ${profile.name} · امتیاز ${profile.rating}`;
+  $('gHello').textContent = profile ? `سلام ${profile.name} · امتیاز ${profile.rating}` : 'حالت مهمان · بدون حساب';
 }
 
 let creating = true;
@@ -3838,15 +3858,21 @@ onUser = async function (u) {
   try { await baseUser(u); }
   catch (e) { form(true); toast('دسترسی به دیتابیس رد شد. Rules را در Firebase بگذار و Publish کن.'); return; }
   if (u) entered();
-  else { shownFor = null; form(false); }
+  else { shownFor = null; if (!guest) form(false); }
 };
 function load() {
   screen('gLoad'); $('gRetry').classList.add('hide'); $('gLoadText').textContent = 'در حال اتصال…';
-  connect().then(() => { if (profile) entered(); else if (!uid) form(false); }).catch(e => {
+  connect().then(() => { if (profile) entered(); else if (!uid && !guest) form(false); }).catch(e => {
+    if (guest) return;
     screen('gLoad'); $('gLoadText').textContent = e.message; $('gRetry').classList.remove('hide');
   });
 }
 $('gRetry').onclick = load;
+const guestBtn = document.createElement('button');
+guestBtn.type = 'button'; guestBtn.id = 'gGuest'; guestBtn.className = 'g-btn'; guestBtn.textContent = '🎮 بازی بدون حساب (ربات، معما، درس)';
+guestBtn.onclick = () => { guest = true; menu(); };
+$('gLoad').append(guestBtn); $('gAuth').append(guestBtn.cloneNode(true));
+$('gAuth').lastChild.id = 'gGuest2'; $('gAuth').lastChild.onclick = guestBtn.onclick;
 load();
 })();
 </script>
@@ -4542,6 +4568,18 @@ if (uid && profile) social();
 daily();
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 return {LESSONS};
+})();
+</script>
+<script>
+/* نوار پایین */
+(() => {
+  const nav = document.createElement('nav'); nav.id = 'nav';
+  for (const [icon, label, id] of [['🏠','خانه'], ['♟️','بازی','gBots'], ['🧠','معما','hTactics'], ['📚','درس','hLessons'], ['👥','دوستان','hFriends']]) {
+    const b = document.createElement('button'); b.type = 'button'; b.innerHTML = `<b>${icon}</b>${label}`;
+    b.onclick = () => id ? document.getElementById(id).click() : document.getElementById('gHome').click();
+    nav.append(b);
+  }
+  document.body.append(nav);
 })();
 </script>
 </body>
