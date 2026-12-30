@@ -233,6 +233,46 @@ body{padding-bottom:64px}body.gated #nav{display:none}
 #gHello{display:none}
 .pimg{width:100%;height:100%;object-fit:cover}
 </style>
+<style>
+#coachPage,#endx{position:fixed;inset:0;z-index:40;overflow-y:auto;background:radial-gradient(circle at 50% 0,#3b0f6e,#0a0414 70%);padding:12px}
+#coachPage.hide,#endx.hide,#coach.hide,#coach .co-btns.hide{display:none}
+.cp-head{display:flex;align-items:center;gap:8px;direction:ltr;max-width:720px;margin:auto}
+.cp-head h2{flex:1;margin:0;font:900 26px Georgia,serif;color:#d8b4fe;text-align:center;text-shadow:0 0 14px #9333ea}.cp-head h2 b{color:#fff}
+.cp-head button{width:42px;height:42px;padding:0;font-size:20px}.cp-head span{direction:rtl;font-size:12px;border:1px solid #9333ea;border-radius:10px;padding:6px 8px}
+.cp-sub{text-align:center;color:#e9d5ff}
+.cp-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(155px,1fr));gap:10px;max-width:720px;margin:auto}
+.cp-card{display:flex;flex-direction:column;align-items:center;gap:5px;text-align:center;padding:10px;border:2px solid var(--c);border-radius:16px;background:#150826;box-shadow:0 0 10px var(--c)}
+.cp-card img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px}
+.cp-card h3{margin:2px 0 0;font-size:16px}.cp-card small{direction:rtl;color:#e9d5ff}
+.cp-card i{font-style:normal;font-size:12px;border:1px solid var(--c);border-radius:20px;padding:2px 10px}
+.cp-card p{margin:0;font-size:12px;color:#cdb8ee;flex:1}
+.cp-card button{width:100%;min-height:42px}
+.cp-card.big{max-width:340px;margin:auto}.cp-card.big img{max-width:220px}
+#coach{display:flex;gap:8px;align-items:flex-start;width:100%;box-sizing:border-box;padding:0 8px}
+#coach>img{width:46px;height:46px;flex:none;border-radius:50%;border:2px solid var(--c);object-fit:cover}
+#coach>div{flex:1;min-width:0}
+#coach p{margin:0;padding:6px 10px;background:#f3eaff;color:#1c0c33;border-radius:12px;font-size:13px;font-weight:700;min-height:20px}
+.co-btns{display:flex;gap:5px;margin-top:5px}.co-btns button{flex:1;font-size:12px;padding:6px 2px!important}
+body.coaching #markText,body.coaching #status:not(:has(button)){display:none}
+#endx{z-index:45;background:#05020be6;display:flex}
+#modal{z-index:50!important}#toast{z-index:60!important}
+.ex-box{position:relative;margin:auto;width:100%;max-width:400px;padding:14px;border:2px solid #a855f7;border-radius:20px;background:radial-gradient(circle at 50% 30%,#2a0b52,#0b0416 75%);box-shadow:0 0 26px #9333ea,inset 0 0 30px #7e22ce66;text-align:center;box-sizing:border-box}
+.ex-crown{font-size:40px;line-height:1;filter:hue-rotate(220deg) drop-shadow(0 0 8px #c084fc)}
+.ex-top{display:flex;gap:8px;direction:ltr;margin-top:-30px}.ex-top span{flex:1}.ex-top button{width:40px;height:40px;padding:0;font-size:18px}
+.ex-box h2{margin:2px 0 0;font-size:38px;color:#d8a6ff;text-shadow:0 0 16px #a855f7}
+.ex-reason{margin:2px 0 10px;color:#e9d5ff;font-size:14px}
+.ex-talk{display:flex;align-items:center;gap:8px;direction:ltr}
+.ex-talk p{direction:rtl;flex:1;margin:0;padding:12px;border:2px solid #c084fc;border-radius:16px;box-shadow:0 0 10px #a855f7;font-size:14px;font-weight:700}
+.ex-talk img{width:104px;height:114px;flex:none;object-fit:cover;border-radius:16px}
+.ex-stats{display:grid;grid-template-columns:repeat(3,1fr);direction:ltr;margin:12px 0;color:#d8a6ff}
+.ex-stats div+div{border-left:1px solid #7e22ce}
+.ex-stats b{font-size:26px;margin-right:6px}.ex-stats i{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;background:#7e22ce;color:#fff;font-style:normal;font-weight:900;vertical-align:4px}
+.ex-stats span{display:block;font-size:13px}
+#endx .ex-main{width:100%;min-height:56px;font-size:19px;border:2px solid #d8b4fe;box-shadow:0 0 14px #a855f7}
+.ex-row{display:flex;gap:8px;margin-top:8px}.ex-row button{flex:1;min-height:46px;font-size:13px}
+#endx .ex-link{margin-top:8px;background:none!important;box-shadow:none!important;border:0;color:#c4b5fd;font-size:13px}
+@media(max-width:820px){body.coaching main{--size:min(100vw, 600px, 100dvh - 330px)}}
+</style>
 </head>
 <body>
 <!--
@@ -2885,7 +2925,7 @@ const LEVELS = [
 ];
 let worker = null, noWorker = false, waiting = null, localEngine = null;
 function think(level, done) {
-  const opts = {...LEVELS[level]};
+  const opts = {...(typeof level === 'object' ? level : LEVELS[level])};
   opts.ms = Math.max(60, Math.min(opts.ms, left(game.turn()) * 1000 / 30));
   const moves = S.moves.slice();
   const here = () => setTimeout(() => {
@@ -2912,7 +2952,7 @@ function botTurn() {
   const id = ++botId, level = +$('level').value;
   setTimeout(() => {
     if (id !== botId) return;
-    think(level, u => {
+    think(S.coach != null ? S.coachOpts : level, u => {
       if (id !== botId || S.over || !u) return;
       S.history.push({clocks:{...S.clocks}, turnAt:S.turnAt});
       if (apply(S, u)) after();
@@ -4053,6 +4093,11 @@ function currentMark() {
   if (!noWorker && !queue.some(q => key(q) === k)) { queue.push(moves); pump(); }
   return null;
 }
+window.darkoJudge = async moves => {
+  if (noWorker) throw 0;
+  const after = await evaluate(moves), before = await evaluate(moves.slice(0, -1));
+  return classify(moves, before, after);
+};
 const badge = document.createElement('span'); badge.className = 'badge-move';
 const markText = document.createElement('div'); markText.id = 'markText'; $('status').before(markText);
 const drawBoard0 = drawBoard;
@@ -4255,6 +4300,7 @@ function result() {
   const state = S;
   setTimeout(() => {
     if (!S.over || S.mode !== state.mode || S.result !== state.result) return;
+    if (window.darkoEnd) return darkoEnd();
     modal(`${head} — ${S.result}`, [
       ['🔁 دوباره', () => $('overAgain').click()],
       ['📊 تحلیل', () => { $('anaBtn').click(); $('analysis').scrollIntoView({behavior:'smooth', block:'center'}); }],
@@ -4625,7 +4671,7 @@ return {LESSONS};
     ['⇅','چرخش صفحه','bFlip'], ['↗','پیکان','bArrow'], ['⌫','پاک کردن','bClear'],
     ['★','ارزیابی','bMarks'], ['♛','وزیر خودکار','bAutoQ'], ['➕','بازی تازه', () => show('new')],
     ['📜','حرکت‌ها', () => show('hist')], ['🧠','معما', press('hTactics')], ['📚','درس‌ها', press('hLessons')],
-    ['👥','دوستان', press('hFriends')], ['🏠','خانه', press('gHome')],
+    ['👥','دوستان', press('hFriends')], ['🎓','مربی', press('gCoach')], ['🏠','خانه', press('gHome')],
   ];
   const openOpt = () => {
     box.innerHTML = '';
@@ -4665,7 +4711,7 @@ return {LESSONS};
     const g = stats.games[0];
     if (g === last || S.mode !== 'bot' || S.assisted) return;
     const score = g.outcome === 'W' ? 1 : g.outcome === 'L' ? 0 : .5, old = mine();
-    const next = Math.max(100, Math.round(old + 32 * (score - 1 / (1 + 10 ** ((BOT_ELO[S.level] - old) / 400)))));
+    const next = Math.max(100, Math.round(old + 32 * (score - 1 / (1 + 10 ** (((S.coachElo || BOT_ELO[S.level]) - old) / 400)))));
     store.set('darkoElo', String(next));
     toast(`ELO تو: ${next} (${next >= old ? '+' : ''}${next - old})`);
     drawPlayers();
@@ -4809,6 +4855,243 @@ return {LESSONS};
   };
   const newGame = () => { paint(); drawPlayers(); };
   newGame();
+})();
+</script>
+<script>
+/* ---------- مربی‌ها و صفحه‌ی پایان بازی ---------- */
+(() => {
+  const q = id => document.getElementById(id);
+  const make = (tag, props) => Object.assign(document.createElement(tag), props);
+  const pick = list => list[Math.random() * list.length | 0];
+  const img = i => `lib/coach${i}.jpg`;
+  // [نام، محدوده‌ی ELO، برچسب، توضیح، رنگ، ELO محاسبه، تنظیم موتور، سلام]
+  const C = [
+    ['استاد آلفا','800–1200','🍃 آسان','مربی مناسب برای شروع. حرکت‌های پایه را یاد بگیر.','#d8d8e8',1000,{ms:200,depth:2,noise:120,blunder:.2},'آرام شروع کنیم. مرکز صفحه مهم است.'],
+    ['استاد نایت','1200–1600','⭐ متوسط','مربی حرفه‌ای برای پیشرفت. تاکتیک‌های پایه را یاد بگیر.','#8b5cf6',1400,{ms:500,depth:3,noise:40},'اسب‌ها را زود وارد بازی کن.'],
+    ['استاد کینگ','1600–2000','🔥 سخت','مربی قدرتمند برای بازیکنان جدی. بازی استراتژیک یاد بگیر.','#f59e0b',1800,{ms:1000,depth:5,noise:8},'یک پادشاه هیچ حرکتی را بی‌نقشه نمی‌زند.'],
+    ['استاد سایه','2000–2400','💀 بسیار سخت','مربی مرموز و بی‌رحم. تاکتیک‌های پیشرفته یاد بگیر.','#a855f7',2200,{ms:1800,depth:8},'در سایه‌ها منتظر اشتباهت هستم.'],
+    ['استاد فروست','1000–1500','💎 حرفه‌ای','مربی مدرن با سبک تهاجمی. بازی هجومی یاد بگیر.','#38bdf8',1250,{ms:300,depth:2,noise:70,blunder:.08},'بزن بریم! حمله بهترین دفاع است.'],
+    ['استاد رخ','1400–1800','⚖️ متعادل','مربی همه‌کاره. تعادل در بازی را یاد بگیر.','#f43f5e',1600,{ms:700,depth:4,noise:20},'صبور باش. تعادل را نگه دار.'],
+    ['استاد ویژن','1800–2200','⚡ تاکتیکی','مربی باهوش و سریع. تاکتیک‌های پیچیده یاد بگیر.','#7c3aed',2000,{ms:1200,depth:6},'سه حرکت جلوتر را ببین.'],
+    ['استاد دکون','2200–2600','🌟 افسانه‌ای','مربی افسانه‌ای برای نخبگان.','#ec4899',2400,{ms:2500,depth:12},'نمایش شروع شد. غافلگیرم کن.'],
+    ['مربی مخفی دارکو','2600+','👑 اسطوره‌ای','قدرتی فراتر از تصور... تنها برای افسانه‌ها.','#c026d3',2600,{ms:3500,depth:40},'پس مرا پیدا کردی.'],
+  ];
+  const ORDER = [0, 4, 1, 5, 2, 6, 3, 7, 8];
+  const BOT_ELO = [400, 800, 1200, 1600, 2000];
+  const coachOn = () => S.mode === 'bot' && S.coach != null && C[S.coach];
+  const chosen = () => { const v = store.get('darkoCoach'); return v !== null && v !== '' && C[+v] ? +v : null; };
+  const myElo = () => (profile ? profile.rating : +store.get('darkoElo') || 1200);
+
+  /* ----- صفحه‌ی انتخاب مربی ----- */
+  const page = make('div', {id:'coachPage', className:'hide'});
+  document.body.append(page);
+  const hidePage = () => page.classList.add('hide');
+  const head = sub => {
+    page.innerHTML = `<div class="cp-head"><button type="button" class="cp-back">←</button><h2>Darko <b>chess</b></h2><span>📶 سطح بازیکن: ${Number(myElo()) || 1200}</span></div><p class="cp-sub">${sub}</p>`;
+    page.querySelector('.cp-back').onclick = hidePage;
+    page.classList.remove('hide'); page.scrollTop = 0;
+  };
+  function choose() {
+    head('مربی مورد نظر خود را انتخاب کنید');
+    const grid = make('div', {className:'cp-grid'});
+    for (const i of ORDER) {
+      const [name, range, tag, text, color] = C[i];
+      const card = make('div', {className:'cp-card'}); card.style.setProperty('--c', color);
+      card.innerHTML = `<img src="${img(i)}" alt="" loading="lazy"><h3>${name}</h3><small>♟ ELO ${range}</small><i>${tag}</i><p>${text}</p>`;
+      const b = make('button', {type:'button', textContent:'👑 انتخاب مربی'});
+      b.dataset.coach = i;
+      b.onclick = () => { store.set('darkoCoach', String(i)); lobby(); };
+      card.append(b); grid.append(card);
+    }
+    page.append(grid);
+  }
+  function lobby() {
+    const i = chosen();
+    if (i === null) return choose();
+    const [name, range, tag, text, color] = C[i];
+    head('مربی تو');
+    const card = make('div', {className:'cp-card big'}); card.style.setProperty('--c', color);
+    card.innerHTML = `<img src="${img(i)}" alt=""><h3>${name}</h3><small>♟ ELO ${range}</small><i>${tag}</i><p>${text}</p>`;
+    for (const [id, label, act] of [
+      ['cTrain', '📚 بازی آموزشی (مربی کمک می‌کند)', () => play(i, true)],
+      ['cMatch', '⚔️ مسابقه با مربی (بدون کمک، با ELO)', () => play(i, false)],
+      ['cChange', '🔁 تغییر مربی', choose]]) card.append(make('button', {type:'button', id, textContent:label, onclick:act}));
+    page.append(card);
+  }
+
+  function play(i, train) {
+    if (group) return toast('اول از بازی یا گروه آنلاین خارج شو');
+    hidePage(); q('gBack').click(); tab('new');
+    start('bot');
+    const elo = C[i][5];
+    Object.assign(S, {coach:i, coachOpts:C[i][6], coachElo:elo, train, assisted:train, level:Math.max(0, BOT_ELO.filter(x => x <= elo).length - 1)});
+    q('say').classList.add('hide');
+    lastState = S; lastCount = 0; render(); save(); talk(C[i][7]); scrollTo({top:0});
+  }
+
+  /* ----- گفتگوی مربی حین بازی ----- */
+  const bubble = make('div', {id:'coach', className:'hide'});
+  bubble.innerHTML = '<img alt=""><div><p dir="auto"></p><div class="co-btns"></div></div>';
+  q('status').before(bubble);
+  const line = bubble.querySelector('p');
+  const talk = text => { line.textContent = text; };
+  const NAMES = {p:'سرباز', n:'اسب', b:'فیل', r:'رخ', q:'وزیر', k:'شاه'};
+  // مهره‌هایی که طرفِ نوبت‌دار می‌تواند با سود بزند
+  function loose(fen) {
+    const g = new Chess(fen);
+    return g.moves({verbose:true}).filter(m => {
+      if (!m.captured) return false;
+      g.move(m); const back = g.moves({verbose:true}).some(x => x.to === m.to); g.undo();
+      return !back || VAL[m.captured] > VAL[m.piece];
+    }).sort((a, b) => VAL[b.captured] - VAL[a.captured]);
+  }
+  function threats() {
+    const f = game.fen().split(' '); f[1] = f[1] === 'w' ? 'b' : 'w'; f[3] = '-';
+    return game.turn() === S.me && !game.in_check() ? loose(f.join(' ')) : [];
+  }
+  function danger() {
+    if (game.in_check()) return 'کیش هستی! شاه را جابه‌جا کن، راهش را ببند یا مهره‌ی کیش‌دهنده را بزن.';
+    const t = threats()[0];
+    return t ? `مراقب باش! ${NAMES[t.captured]} خانه‌ی ${t.to} در خطر است.` : null;
+  }
+  function plan() {
+    const n = S.moves.length;
+    if (n < 12) return pick(['مرکز را با سرباز بگیر، بعد اسب و فیل را بیرون بیاور.', 'زود قلعه برو تا شاه امن باشد.', 'در شروع بازی یک مهره را دو بار حرکت نده.']);
+    if (game.board().flat().filter(p => p && p.type !== 'p' && p.type !== 'k').length <= 4) return pick(['آخر بازی است: شاه را فعال کن.', 'سربازهای آزاد را جلو ببر.', 'رخ را پشت سرباز آزاد بگذار.']);
+    return pick(['رخ‌ها را روی ستون‌های باز بگذار.', 'بدترین مهره‌ات را پیدا کن و جای بهتری به آن بده.', 'قبل از هر حرکت بپرس: حریف چه تهدیدی دارد؟']);
+  }
+  function best() {
+    if (S.over || game.turn() !== S.me) return talk('صبر کن تا نوبت تو شود.');
+    const n = S.moves.length, state = S;
+    talk('بگذار ببینم…');
+    think({ms:900, depth:8}, u => {
+      if (S !== state || S.moves.length !== n || !u) return;
+      const g = new Chess(game.fen()), m = g.move(parse(u));
+      hint = parse(u); drawBoard();
+      talk(`${NAMES[m.piece]} را از ${m.from} به ${m.to} ببر` + (g.in_checkmate() ? '؛ مات است!' : m.captured ? `؛ ${NAMES[m.captured]} را می‌گیری.` : g.in_check() ? '؛ کیش می‌دهی.' : '.'));
+    });
+  }
+  for (const [label, act] of [['💡 چه بزنم؟', best], ['⚠️ خطر؟', () => talk(danger() || 'فعلاً مهره‌ای در خطر جدی نیست.')], ['🧭 نقشه', () => talk(plan())]])
+    bubble.querySelector('.co-btns').append(make('button', {type:'button', textContent:label, onclick:act}));
+
+  function react() {
+    const m = log[log.length - 1];
+    if (!m || S.over) return;
+    if (m.color === S.me) {
+      if (!S.train) return talk(m.captured ? pick(['جالب بود…', 'این را یادم می‌ماند.']) : pick(['نوبت من.', 'بگذار فکر کنم…', 'هوم…']));
+      const bad = loose(game.fen()).find(x => x.to === m.to);
+      talk(bad ? `دقت کن! ${NAMES[bad.captured]} تو در ${bad.to} بی‌دفاع ماند.` : m.san.includes('+') ? 'کیش خوبی بود!' : /[kq]/.test(m.flags) ? 'آفرین، شاهت امن شد.' : m.captured ? 'خوب گرفتی!' : pick(['حرکت خوبی است.', 'ادامه بده.', 'دارم فکر می‌کنم…']));
+    } else {
+      talk(S.train ? danger() || plan() : m.captured ? pick(['این مال من شد.', 'بی‌دقتی تاوان دارد.']) : pick(['نوبت توست.', 'ببینم چه می‌کنی.', 'عجله نکن.']));
+    }
+  }
+
+  let lastState = null, lastCount = 0, shownCoach = null;
+  const render0 = render;
+  render = function () {
+    render0.apply(this, arguments);
+    const c = coachOn();
+    bubble.classList.toggle('hide', !c);
+    document.body.classList.toggle('coaching', !!c);
+    if (!c) return;
+    if (shownCoach !== S.coach) { shownCoach = S.coach; bubble.querySelector('img').src = img(S.coach); bubble.style.setProperty('--c', c[4]); }
+    bubble.querySelector('.co-btns').classList.toggle('hide', !S.train);
+    if (S !== lastState) { lastState = S; lastCount = S.moves.length; return; }
+    if (S.moves.length !== lastCount) { const added = S.moves.length === lastCount + 1; lastCount = S.moves.length; if (added) react(); }
+  };
+  const names0 = names;
+  names = function () { const c = coachOn(); return c ? {[S.me]:'شما', [other(S.me)]:c[0]} : names0.apply(this, arguments); };
+  const say0 = say;
+  say = function () { if (!coachOn()) say0.apply(this, arguments); };
+  const drawPlayers0 = drawPlayers;
+  drawPlayers = function () {
+    drawPlayers0.apply(this, arguments);
+    const c = coachOn();
+    if (!c) return;
+    const row = q(flipped === (S.me === 'b') ? 'top' : 'bottom'), av = row.querySelector('.av'), name = row.querySelector('.name');
+    av.innerHTML = ''; av.append(make('img', {src:img(S.coach), alt:'', className:'pimg'}));
+    name.textContent = c[0]; name.append(' ', make('span', {className:'elo', textContent:`(${c[5]})`}));
+  };
+  const finished0 = finished;
+  finished = function () {
+    const last = stats.games[0];
+    finished0.apply(this, arguments);
+    if (stats.games[0] !== last && coachOn()) stats.games[0].opp = coachOn()[0];
+  };
+
+  /* ----- صفحه‌ی پایان بازی ----- */
+  const LINES = {
+    win:['شکارچی تاج! امروز تاریکی طرف تو بود.', 'من دیدم. حریف هنوز باور نکرده.', 'قشنگ بود… ولی مغرور نشو.', 'این برد را قاب کن.', 'میو! یک ماهی طلبت.'],
+    loss:['هر باخت یک درس است. دوباره؟', 'پادشاه افتاد، ولی تو نه.', 'من جای تو بودم انتقام می‌گرفتم.', 'اشتباه کوچک، درس بزرگ.', 'تاج را پس بگیر.'],
+    draw:['این صفحه بدون آشوب است. من باید بگویم.', 'هیچ‌کس نبرد… هیچ‌کس هم نباخت.', 'صلح؟ حوصله‌ام سر رفت.', 'دو پادشاه خسته. منصفانه است.'],
+    done:['بازی خوبی بود.', 'یک نفر تاج گرفت. من فقط تماشا کردم.']
+  };
+  function jingle(kind) {
+    if (muted) return;
+    const notes = kind === 'win' ? [523, 659, 784, 1047] : kind === 'loss' ? [440, 370, 311, 220] : [523, 523, 659, 523];
+    try { notes.forEach((f, i) => tone(f, .25 + i * .16, i === 3 ? .6 : .2)); } catch (e) {}
+  }
+  const end = make('div', {id:'endx', className:'hide'});
+  document.body.append(end);
+  const hideEnd = () => end.classList.add('hide');
+  let replayT = 0;
+  function replay() {
+    hideEnd(); clearInterval(replayT);
+    const state = S; let n = 0; goto(0); scrollTo({top:0});
+    replayT = setInterval(() => { if (S !== state || (view ?? S.moves.length) !== n || n >= S.moves.length) return clearInterval(replayT); goto(++n); }, 900);
+  }
+  async function count(state, cells) {
+    if (!window.darkoJudge) return;
+    const sum = {brilliant:0, best:0, great:0}, moves = state.moves.slice();
+    for (let i = 0; i < moves.length; i++) {
+      if (state.mode !== 'local' && (i % 2 ? 'b' : 'w') !== (state.me || state.mySeat)) continue;
+      let k;
+      try { k = await window.darkoJudge(moves.slice(0, i + 1)); } catch (e) { break; }
+      if (S !== state || end.classList.contains('hide')) return;
+      if (k in sum) sum[k]++;
+      for (const key in sum) cells[key].textContent = sum[key];
+    }
+    for (const key in sum) cells[key].textContent = sum[key];
+  }
+  window.darkoEnd = function () {
+    const draw = /^مساوی|پات|لغو/.test(S.result), local = S.mode === 'local';
+    const won = !draw && S.result.includes(cname(S.me || S.mySeat) + ' برد');
+    const kind = draw ? 'draw' : local ? 'done' : won ? 'win' : 'loss';
+    const title = {draw:'مساوی', done:'پایان بازی', win:'بردی!', loss:'باختی'}[kind], text = pick(LINES[kind]), state = S;
+    $('modal').classList.remove('on');
+    end.innerHTML = `<div class="ex-box"><div class="ex-crown">👑</div>
+      <div class="ex-top"><button type="button" id="exClose" aria-label="بستن">✕</button><span></span><button type="button" id="exSound" aria-label="صدا"></button><button type="button" id="exShare" aria-label="اشتراک">🔗</button></div>
+      <h2></h2><p class="ex-reason" dir="auto"></p>
+      <div class="ex-talk"><p></p><img src="${coachOn() ? img(S.coach) : 'lib/cat.jpg'}" alt=""></div>
+      <div class="ex-stats"><div><b data-k="great">…</b><i>!</i><span>عالی بود</span></div><div><b data-k="best">…</b><i>★</i><span>بهترین</span></div><div><b data-k="brilliant">…</b><i>‼</i><span>محشر</span></div></div>
+      <button type="button" class="ex-main" id="exAgain">★ شروع دوباره بازی</button>
+      <div class="ex-row"><button type="button" id="exHome">🏠 بازگشت به صفحه اصلی</button><button type="button" id="exReplay">🔄 تکرار بازی</button></div>
+      <button type="button" class="ex-link" id="exAnalyse">📊 تحلیل کامل</button></div>`;
+    end.querySelector('h2').textContent = title;
+    end.querySelector('.ex-reason').textContent = S.result;
+    end.querySelector('.ex-talk p').textContent = text;
+    const snd = () => { q('exSound').textContent = muted ? '🔇' : '🔊'; };
+    snd();
+    q('exClose').onclick = hideEnd;
+    q('exSound').onclick = () => { q('mute').click(); snd(); };
+    q('exShare').onclick = async () => {
+      const msg = `♟️ DARKO CHESS — ${title}\n${state.result}`, url = location.href.split('#')[0];
+      try { navigator.share ? await navigator.share({text:msg, url}) : (await navigator.clipboard.writeText(msg + '\n' + url), toast('کپی شد')); } catch (e) {}
+    };
+    q('exAgain').onclick = () => { hideEnd(); coachOn() ? play(S.coach, S.train) : q('overAgain').click(); };
+    q('exHome').onclick = () => { hideEnd(); q('gHome').click(); };
+    q('exReplay').onclick = replay;
+    q('exAnalyse').onclick = () => { hideEnd(); q('anaBtn').click(); q('analysis').scrollIntoView({behavior:'smooth', block:'center'}); };
+    end.classList.remove('hide'); end.scrollTop = 0;
+    jingle(kind);
+    count(state, Object.fromEntries([...end.querySelectorAll('b[data-k]')].map(e => [e.dataset.k, e])));
+  };
+
+  /* ----- دکمه‌ی منو ----- */
+  const btn = make('button', {type:'button', className:'g-item', id:'gCoach', innerHTML:'<span style="font-size:24px">🎓</span><span>بازی با مربی</span>'});
+  btn.onclick = lobby;
+  q('gBots').after(btn);
+  render();
 })();
 </script>
 </body>
