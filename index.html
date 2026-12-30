@@ -223,6 +223,16 @@ body{padding-bottom:64px}body.gated #nav{display:none}
  main aside{padding:0 6px}
 }
 </style>
+<style>
+.pcard{display:flex;align-items:center;gap:12px;direction:ltr;padding:10px;border:2px solid #8b2cf5;border-radius:16px;background:#130a22;box-shadow:0 0 12px #8b2cf577;width:100%;box-sizing:border-box;margin:0 0 8px;text-align:left}
+.pcard .pc-photo{width:68px;height:68px;flex:none;padding:0!important;border:2px solid #a855f7;border-radius:12px;background-color:#241438!important;background-size:cover;background-position:center;font-size:24px}
+.pc-info{flex:1;min-width:0}.pc-name{font-size:19px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#fff}
+.pc-elo{display:flex;align-items:center;gap:8px;font-size:17px;color:#e9ddff}
+.pcard select{width:auto;margin-left:auto;background:#241438;color:#fff;border:0;border-radius:8px;font-size:18px;padding:2px 4px}
+.pcard .pc-edit{width:auto;flex:none;padding:6px!important;font-size:14px}
+#gHello{display:none}
+.pimg{width:100%;height:100%;object-fit:cover}
+</style>
 </head>
 <body>
 <!--
@@ -3670,7 +3680,7 @@ $('anaBtn').onclick = analyse;
 
 /* ---------- جدول امتیازها ---------- */
 async function publishScore() {
-  if (db && profile) await db.ref('darkoBoard/' + uid).set({name:profile.name, rating:profile.rating});
+  if (db && profile) await db.ref('darkoBoard/' + uid).set({name:profile.name, rating:profile.rating, ...(profile.photo ? {photo:profile.photo} : {}), ...(profile.flag ? {flag:profile.flag} : {})});
 }
 $('boardBtn').onclick = async () => {
   try {
@@ -4699,6 +4709,106 @@ return {LESSONS};
     } catch (e) { lock = null; }
   };
   setInterval(awake, 3000);
+})();
+</script>
+<script>
+/* ---------- کارت پروفایل: عکس، نام، ELO و پرچم ---------- */
+(() => {
+  const q = id => document.getElementById(id);
+  const make = (tag, props) => Object.assign(document.createElement(tag), props);
+  const FLAGS = ['', '🇮🇷', '🇺🇸', '🇹🇷', '🇦🇫', '🇮🇶', '🇦🇪', '🇩🇪', '🇬🇧', '🇫🇷', '🇨🇦', '🇷🇺', '🇮🇳', '🇯🇵', '🇧🇷'];
+  // داده‌ی بازیکن‌های دیگر قابل اعتماد نیست: فقط عکس داده‌ای و پرچم‌های همین فهرست پذیرفته می‌شود
+  const okPhoto = p => typeof p === 'string' && p.startsWith('data:image/jpeg;base64,') && p.length < 40000 ? p : '';
+  const okFlag = f => FLAGS.includes(f) ? f : '';
+  const local = () => { try { return JSON.parse(store.get('darkoCard')) || {}; } catch (e) { return {}; } };
+  const data = () => profile || local();
+  const elo = () => profile ? profile.rating : +store.get('darkoElo') || 1200;
+  const nameNow = () => String(data().disp || profile?.name || 'مهمان').slice(0, 16);
+
+  async function save(patch) {
+    if (!profile) { store.set('darkoCard', JSON.stringify({...local(), ...patch})); return paint(); }
+    try {
+      await db.ref('darkoUsers/' + uid).update(patch);
+      Object.assign(profile, patch);
+      const pub = {name:profile.name, rating:profile.rating};
+      if (okPhoto(profile.photo)) pub.photo = profile.photo;
+      if (okFlag(profile.flag)) pub.flag = profile.flag;
+      await db.ref('darkoBoard/' + uid).set(pub);
+      paint(); render(); toast('پروفایل ذخیره شد');
+    } catch (e) { toast('ذخیره نشد؛ اتصال را بررسی کنید'); }
+  }
+
+  const file = make('input', {type:'file', accept:'image/*', hidden:true});
+  document.body.append(file);
+  file.onchange = () => {
+    const f = file.files[0]; file.value = '';
+    if (!f) return;
+    const img = new Image(), url = URL.createObjectURL(f);
+    img.onload = () => {
+      const c = make('canvas', {width:128, height:128}), side = Math.min(img.width, img.height);
+      c.getContext('2d').drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, 128, 128);
+      URL.revokeObjectURL(url);
+      save({photo:c.toDataURL('image/jpeg', .8)});
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); toast('این فایل عکس نیست'); };
+    img.src = url;
+  };
+
+  function card() {
+    const el = make('div', {className:'pcard'});
+    el.innerHTML = '<button type="button" class="pc-photo" aria-label="تغییر عکس"></button><div class="pc-info"><div class="pc-name"><span dir="auto"></span></div><div class="pc-elo">♟ <b></b> <select aria-label="پرچم"></select></div></div><button type="button" class="pc-edit" aria-label="تغییر نام">✏️</button>';
+    el.querySelector('.pc-photo').onclick = () => file.click();
+    const sel = el.querySelector('select');
+    for (const f of FLAGS) sel.append(make('option', {value:f, textContent:f || '🏳️'}));
+    sel.onchange = () => save({flag:sel.value});
+    el.querySelector('.pc-edit').onclick = () => {
+      const v = prompt('اسم نمایشی (حداکثر ۱۶ حرف):', nameNow());
+      if (v === null) return;
+      const t = v.trim().slice(0, 16);
+      if (/darko/i.test(t) && profile?.name !== 'darko') return toast('این اسم مخصوص سازنده است');
+      save({disp:t});
+    };
+    return el;
+  }
+  const cards = [card(), card()];
+  q('gTime').closest('label').before(cards[0]); q('p-me').prepend(cards[1]);
+
+  function paint() {
+    const d = data(), photo = okPhoto(d.photo);
+    for (const el of cards) {
+      const pic = el.querySelector('.pc-photo');
+      pic.textContent = photo ? '' : '📷';
+      pic.style.backgroundImage = photo ? `url(${photo})` : '';
+      el.querySelector('.pc-name span').textContent = nameNow() + (profile?.name === 'darko' ? ' 👑' : '');
+      el.querySelector('b').textContent = elo();
+      el.querySelector('select').value = okFlag(d.flag);
+    }
+  }
+  new MutationObserver(paint).observe(q('gHello'), {childList:true, characterData:true, subtree:true});
+  new MutationObserver(paint).observe(q('pRating'), {childList:true, characterData:true, subtree:true});
+
+  const others = {};
+  const drawPlayers0 = drawPlayers;
+  drawPlayers = function () {
+    drawPlayers0.apply(this, arguments);
+    const bottom = flipped ? 'b' : 'w';
+    for (const [id, c] of [['top', other(bottom)], ['bottom', bottom]]) {
+      let d = null;
+      const seat = S.mode === 'online' ? S.seats?.[c] : null;
+      if (S.mode === 'bot' && c === S.me || seat && seat === uid) d = data();
+      else if (seat) {
+        if (!(seat in others)) { others[seat] = {}; db.ref('darkoBoard/' + seat).get().then(x => { others[seat] = x.val() || {}; drawPlayers(); }).catch(() => {}); }
+        d = others[seat];
+      }
+      if (!d) continue;
+      const row = q(id), av = row.querySelector('.av'), name = row.querySelector('.name');
+      if (okPhoto(d.photo)) { av.innerHTML = ''; av.append(make('img', {src:d.photo, alt:'', className:'pimg'})); }
+      if (okFlag(d.flag) && name) name.append(' ' + d.flag);
+      if (S.mode === 'online' && name && !name.querySelector('.elo') && d.rating) name.append(' ', make('span', {className:'elo', textContent:`(${Number(d.rating) || ''})`}));
+    }
+  };
+  const newGame = () => { paint(); drawPlayers(); };
+  newGame();
 })();
 </script>
 </body>
