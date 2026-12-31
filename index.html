@@ -4915,6 +4915,7 @@ return {LESSONS};
     for (const [id, label, act] of [
       ['cTrain', '📚 بازی آموزشی (مربی کمک می‌کند)', () => play(i, true)],
       ['cMatch', '⚔️ مسابقه با مربی (بدون کمک، با ELO)', () => play(i, false)],
+      ['cVoice', voiceOn() ? '🗣️ صدای مربی: روشن' : '🔇 صدای مربی: خاموش', () => { store.set('darkoVoice', store.get('darkoVoice') === '0' ? '1' : '0'); player.pause(); lobby(); }],
       ['cChange', '🔁 تغییر مربی', choose]]) card.append(make('button', {type:'button', id, textContent:label, onclick:act}));
     page.append(card);
   }
@@ -4934,7 +4935,23 @@ return {LESSONS};
   bubble.innerHTML = '<img alt=""><div><p dir="auto"></p><div class="co-btns"></div></div>';
   q('status').before(bubble);
   const line = bubble.querySelector('p');
-  const talk = text => { line.textContent = text; };
+  /* جمله‌های از پیش ضبط‌شده (صداهای amir و ganji پروژه‌ی Piper، داده‌ی CC0) */
+  const VOICE = ["آرام شروع کنیم. مرکز صفحه مهم است.", "اسب‌ها را زود وارد بازی کن.", "یک پادشاه هیچ حرکتی را بی‌نقشه نمی‌زند.", "در سایه‌ها منتظر اشتباهت هستم.", "بزن بریم! حمله بهترین دفاع است.", "صبور باش. تعادل را نگه دار.", "سه حرکت جلوتر را ببین.", "نمایش شروع شد. غافلگیرم کن.", "پس مرا پیدا کردی.", "مرکز را با سرباز بگیر، بعد اسب و فیل را بیرون بیاور.", "زود قلعه برو تا شاه امن باشد.", "در شروع بازی یک مهره را دو بار حرکت نده.", "آخر بازی است: شاه را فعال کن.", "سربازهای آزاد را جلو ببر.", "رخ را پشت سرباز آزاد بگذار.", "رخ‌ها را روی ستون‌های باز بگذار.", "بدترین مهره‌ات را پیدا کن و جای بهتری به آن بده.", "قبل از هر حرکت بپرس: حریف چه تهدیدی دارد؟", "جالب بود…", "این را یادم می‌ماند.", "نوبت من.", "بگذار فکر کنم…", "هوم…", "حرکت خوبی است.", "ادامه بده.", "دارم فکر می‌کنم…", "این مال من شد.", "بی‌دقتی تاوان دارد.", "نوبت توست.", "ببینم چه می‌کنی.", "عجله نکن.", "شکارچی تاج! امروز تاریکی طرف تو بود.", "من دیدم. حریف هنوز باور نکرده.", "قشنگ بود… ولی مغرور نشو.", "این برد را قاب کن.", "میو! یک ماهی طلبت.", "هر باخت یک درس است. دوباره؟", "پادشاه افتاد، ولی تو نه.", "من جای تو بودم انتقام می‌گرفتم.", "اشتباه کوچک، درس بزرگ.", "تاج را پس بگیر.", "این صفحه بدون آشوب است. من باید بگویم.", "هیچ‌کس نبرد… هیچ‌کس هم نباخت.", "صلح؟ حوصله‌ام سر رفت.", "دو پادشاه خسته. منصفانه است.", "بازی خوبی بود.", "یک نفر تاج گرفت. من فقط تماشا کردم.", "کیش هستی! شاه را جابه‌جا کن، راهش را ببند یا مهره‌ی کیش‌دهنده را بزن.", "فعلاً مهره‌ای در خطر جدی نیست.", "صبر کن تا نوبت تو شود.", "کیش خوبی بود!", "آفرین، شاهت امن شد.", "خوب گرفتی!", "یک حرکت مات داری! پیدایش کن.", "مراقب باش! سرباز تو در خطر است.", "مراقب باش! اسب تو در خطر است.", "مراقب باش! فیل تو در خطر است.", "مراقب باش! رخ تو در خطر است.", "مراقب باش! وزیر تو در خطر است.", "دقت کن! سرباز تو بی‌دفاع ماند.", "دقت کن! اسب تو بی‌دفاع ماند.", "دقت کن! فیل تو بی‌دفاع ماند.", "دقت کن! رخ تو بی‌دفاع ماند.", "دقت کن! وزیر تو بی‌دفاع ماند.", "سرباز را جابه‌جا کن. خانه‌اش را روی صفحه نشان دادم.", "اسب را جابه‌جا کن. خانه‌اش را روی صفحه نشان دادم.", "فیل را جابه‌جا کن. خانه‌اش را روی صفحه نشان دادم.", "رخ را جابه‌جا کن. خانه‌اش را روی صفحه نشان دادم.", "وزیر را جابه‌جا کن. خانه‌اش را روی صفحه نشان دادم.", "شاه را جابه‌جا کن. خانه‌اش را روی صفحه نشان دادم."];
+  const TONE = [['a',1.08],['a',1],['g',.94],['g',.82],['g',1.06],['a',.9],['a',1.02],['g',1],['g',.86]];   // [صدا، سرعت و زیر و بمی]
+  const voiceOn = () => !muted && store.get('darkoVoice') !== '0';
+  const player = new Audio();
+  function speak(text) {
+    player.pause();
+    const n = VOICE.indexOf(text);
+    if (n < 0 || !voiceOn() || S.coach == null) return;
+    const [v, rate] = TONE[S.coach];
+    player.src = `lib/voice/${v}${n}.mp3`;
+    player.preservesPitch = false; player.defaultPlaybackRate = player.playbackRate = rate;
+    player.play().catch(() => {});
+  }
+  let heard = '';
+  const talk = (text, spoken = text) => { line.textContent = text; heard = spoken; speak(spoken); };
+  bubble.querySelector('img').onclick = () => speak(heard);
   const NAMES = {p:'سرباز', n:'اسب', b:'فیل', r:'رخ', q:'وزیر', k:'شاه'};
   // مهره‌هایی که طرفِ نوبت‌دار می‌تواند با سود بزند
   function loose(fen) {
@@ -4950,9 +4967,9 @@ return {LESSONS};
     return game.turn() === S.me && !game.in_check() ? loose(f.join(' ')) : [];
   }
   function danger() {
-    if (game.in_check()) return 'کیش هستی! شاه را جابه‌جا کن، راهش را ببند یا مهره‌ی کیش‌دهنده را بزن.';
+    if (game.in_check()) return ['کیش هستی! شاه را جابه‌جا کن، راهش را ببند یا مهره‌ی کیش‌دهنده را بزن.'];
     const t = threats()[0];
-    return t ? `مراقب باش! ${NAMES[t.captured]} خانه‌ی ${t.to} در خطر است.` : null;
+    return t ? [`مراقب باش! ${NAMES[t.captured]} خانه‌ی ${t.to} در خطر است.`, `مراقب باش! ${NAMES[t.captured]} تو در خطر است.`] : null;
   }
   function plan() {
     const n = S.moves.length;
@@ -4968,10 +4985,11 @@ return {LESSONS};
       if (S !== state || S.moves.length !== n || !u) return;
       const g = new Chess(game.fen()), m = g.move(parse(u));
       hint = parse(u); drawBoard();
-      talk(`${NAMES[m.piece]} را از ${m.from} به ${m.to} ببر` + (g.in_checkmate() ? '؛ مات است!' : m.captured ? `؛ ${NAMES[m.captured]} را می‌گیری.` : g.in_check() ? '؛ کیش می‌دهی.' : '.'));
+      talk(`${NAMES[m.piece]} را از ${m.from} به ${m.to} ببر` + (g.in_checkmate() ? '؛ مات است!' : m.captured ? `؛ ${NAMES[m.captured]} را می‌گیری.` : g.in_check() ? '؛ کیش می‌دهی.' : '.'),
+        g.in_checkmate() ? 'یک حرکت مات داری! پیدایش کن.' : `${NAMES[m.piece]} را جابه‌جا کن. خانه‌اش را روی صفحه نشان دادم.`);
     });
   }
-  for (const [label, act] of [['💡 چه بزنم؟', best], ['⚠️ خطر؟', () => talk(danger() || 'فعلاً مهره‌ای در خطر جدی نیست.')], ['🧭 نقشه', () => talk(plan())]])
+  for (const [label, act] of [['💡 چه بزنم؟', best], ['⚠️ خطر؟', () => talk(...(danger() || ['فعلاً مهره‌ای در خطر جدی نیست.']))], ['🧭 نقشه', () => talk(plan())]])
     bubble.querySelector('.co-btns').append(make('button', {type:'button', textContent:label, onclick:act}));
 
   function react() {
@@ -4980,9 +4998,10 @@ return {LESSONS};
     if (m.color === S.me) {
       if (!S.train) return talk(m.captured ? pick(['جالب بود…', 'این را یادم می‌ماند.']) : pick(['نوبت من.', 'بگذار فکر کنم…', 'هوم…']));
       const bad = loose(game.fen()).find(x => x.to === m.to);
-      talk(bad ? `دقت کن! ${NAMES[bad.captured]} تو در ${bad.to} بی‌دفاع ماند.` : m.san.includes('+') ? 'کیش خوبی بود!' : /[kq]/.test(m.flags) ? 'آفرین، شاهت امن شد.' : m.captured ? 'خوب گرفتی!' : pick(['حرکت خوبی است.', 'ادامه بده.', 'دارم فکر می‌کنم…']));
+      if (bad) return talk(`دقت کن! ${NAMES[bad.captured]} تو در ${bad.to} بی‌دفاع ماند.`, `دقت کن! ${NAMES[bad.captured]} تو بی‌دفاع ماند.`);
+      talk(m.san.includes('+') ? 'کیش خوبی بود!' : /[kq]/.test(m.flags) ? 'آفرین، شاهت امن شد.' : m.captured ? 'خوب گرفتی!' : pick(['حرکت خوبی است.', 'ادامه بده.', 'دارم فکر می‌کنم…']));
     } else {
-      talk(S.train ? danger() || plan() : m.captured ? pick(['این مال من شد.', 'بی‌دقتی تاوان دارد.']) : pick(['نوبت توست.', 'ببینم چه می‌کنی.', 'عجله نکن.']));
+      talk(...(S.train && danger() || [S.train ? plan() : m.captured ? pick(['این مال من شد.', 'بی‌دقتی تاوان دارد.']) : pick(['نوبت توست.', 'ببینم چه می‌کنی.', 'عجله نکن.'])]));
     }
   }
 
@@ -5084,6 +5103,7 @@ return {LESSONS};
     q('exAnalyse').onclick = () => { hideEnd(); q('anaBtn').click(); q('analysis').scrollIntoView({behavior:'smooth', block:'center'}); };
     end.classList.remove('hide'); end.scrollTop = 0;
     jingle(kind);
+    if (coachOn()) setTimeout(() => speak(text), 1100); else player.pause();
     count(state, Object.fromEntries([...end.querySelectorAll('b[data-k]')].map(e => [e.dataset.k, e])));
   };
 
