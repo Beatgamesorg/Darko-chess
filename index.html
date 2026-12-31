@@ -4943,7 +4943,7 @@ return {LESSONS};
     player.pause();
     const n = VOICE.indexOf(text);
     if (n < 0 || !voiceOn() || S.coach == null) return;
-    player.src = `lib/voice/${S.coach === 8 ? 'gm' : 'c' + S.coach}_${n}.mp3`;
+    player.src = `lib/voice/${S.coach === 8 ? 'me' : 'c' + S.coach}_${n}.mp3`;
     player.play().catch(() => {});
   }
   let heard = '';
