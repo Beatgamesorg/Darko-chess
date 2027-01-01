@@ -252,6 +252,7 @@ body{padding-bottom:64px}body.gated #nav{display:none}
 #coach>img{width:46px;height:46px;flex:none;border-radius:50%;border:2px solid var(--c);object-fit:cover}
 #coach>div{flex:1;min-width:0}
 #coach p{margin:0;padding:6px 10px;background:#f3eaff;color:#1c0c33;border-radius:12px;font-size:13px;font-weight:700;min-height:20px}
+.co-swap{align-self:flex-start;flex:none;padding:4px 8px!important;font-size:14px;margin:0}
 .co-btns{display:flex;gap:5px;margin-top:5px}.co-btns button{flex:1;font-size:12px;padding:6px 2px!important}
 body.coaching #markText,body.coaching #status:not(:has(button)){display:none}
 #endx{z-index:45;background:#05020be6;display:flex}
@@ -4672,7 +4673,7 @@ return {LESSONS};
     ['⇅','چرخش صفحه','bFlip'], ['↗','پیکان','bArrow'], ['⌫','پاک کردن','bClear'],
     ['★','ارزیابی','bMarks'], ['♛','وزیر خودکار','bAutoQ'], ['➕','بازی تازه', () => show('new')],
     ['📜','حرکت‌ها', () => show('hist')], ['🧠','معما', press('hTactics')], ['📚','درس‌ها', press('hLessons')],
-    ['👥','دوستان', press('hFriends')], ['🎓','مربی', press('gCoach')], ['🏠','خانه', press('gHome')],
+    ['📊','آمار من', () => window.darkoStats()], ['👥','دوستان', press('hFriends')], ['🎓','مربی', press('gCoach')], ['🏠','خانه', press('gHome')],
   ];
   const openOpt = () => {
     box.innerHTML = '';
@@ -4886,14 +4887,14 @@ return {LESSONS};
   /* ----- صفحه‌ی انتخاب مربی ----- */
   const page = make('div', {id:'coachPage', className:'hide'});
   document.body.append(page);
-  const hidePage = () => { page.classList.add('hide'); hush(); };
+  const hidePage = () => { page.classList.add('hide'); swapping = false; hush(); };
   const head = sub => {
     page.innerHTML = `<div class="cp-head"><button type="button" class="cp-back">←</button><h2>Darko <b>chess</b></h2><span>📶 سطح بازیکن: ${Number(myElo()) || 1200}</span></div><p class="cp-sub">${sub}</p>`;
     page.querySelector('.cp-back').onclick = hidePage;
     page.classList.remove('hide'); page.scrollTop = 0;
   };
   function choose() {
-    head('مربی مورد نظر خود را انتخاب کنید');
+    head(swapping ? 'مربی تازه‌ی این بازی' : 'مربی مورد نظر خود را انتخاب کنید');
     const grid = make('div', {className:'cp-grid'});
     for (const i of ORDER) {
       const [name, range, tag, text, color] = C[i];
@@ -4901,13 +4902,26 @@ return {LESSONS};
       card.innerHTML = `<img src="${img(i)}" alt="" loading="lazy"><h3>${name}</h3><small>♟ ELO ${range}</small><i>${tag}</i><p>${text}</p>`;
       const b = make('button', {type:'button', textContent:'👑 انتخاب مربی'});
       b.dataset.coach = i;
-      b.onclick = () => { store.set('darkoCoach', String(i)); lobby(); intro(i, page.querySelector('.cp-card')); };
+      b.onclick = () => {
+        store.set('darkoCoach', String(i));
+        if (swapping && coachOn() && !S.over) return swap(i);
+        lobby(); intro(i, page.querySelector('.cp-card'));
+      };
       card.append(b); grid.append(card);
       card.onclick = e => { if (e.target !== b) intro(i, card); };
     }
     page.append(grid);
   }
+  let swapping = false;
+  // بازی همان می‌ماند، فقط مربی عوض می‌شود؛ در مسابقه، ELO حریف بالاتر نمی‌رود تا امتیاز قابل سوءاستفاده نباشد
+  function swap(i) {
+    swapping = false; hidePage();
+    const elo = C[i][5];
+    Object.assign(S, {coach:i, coachOpts:C[i][6], coachElo:S.train ? elo : Math.min(S.coachElo || elo, elo), level:Math.max(0, BOT_ELO.filter(x => x <= elo).length - 1)});
+    render(); save(); talk(C[i][7]);
+  }
   function lobby() {
+    swapping = false;
     const i = chosen();
     if (i === null) return choose();
     const [name, range, tag, text, color] = C[i];
@@ -4917,16 +4931,18 @@ return {LESSONS};
     for (const [id, label, act] of [
       ['cTrain', '📚 بازی آموزشی (مربی کمک می‌کند)', () => play(i, true)],
       ['cMatch', '⚔️ مسابقه با مربی (بدون کمک، با ELO)', () => play(i, false)],
-      ['cVoice', voiceOn() ? '🗣️ صدای مربی: روشن' : '🔇 صدای مربی: خاموش', () => { store.set('darkoVoice', store.get('darkoVoice') === '0' ? '1' : '0'); hush(); lobby(); }],
+      ['cVoice', voiceOn() ? '🗣️ صدای مربی و ربات‌ها: روشن' : '🔇 صدای مربی و ربات‌ها: خاموش', () => { store.set('darkoVoice', store.get('darkoVoice') === '0' ? '1' : '0'); hush(); lobby(); }],
       ['cChange', '🔁 تغییر مربی', choose]]) card.append(make('button', {type:'button', id, textContent:label, onclick:act}));
     page.append(card);
     card.querySelector('img').onclick = () => intro(i, card);
   }
 
   function play(i, train) {
+    swapping = false;
     if (group) return toast('اول از بازی یا گروه آنلاین خارج شو');
     hidePage(); q('gBack').click(); tab('new');
     start('bot');
+    hush();   // سلامِ ربات نباید روی صدای مربی بیفتد
     const elo = C[i][5];
     Object.assign(S, {coach:i, coachOpts:C[i][6], coachElo:elo, train, assisted:train, level:Math.max(0, BOT_ELO.filter(x => x <= elo).length - 1)});
     q('say').classList.add('hide');
@@ -4937,6 +4953,7 @@ return {LESSONS};
   const bubble = make('div', {id:'coach', className:'hide'});
   bubble.innerHTML = '<img alt=""><div><p dir="auto"></p><div class="co-btns"></div></div>';
   q('status').before(bubble);
+  bubble.append(make('button', {type:'button', className:'co-swap', textContent:'🔁', title:'تغییر مربی', onclick:() => { swapping = true; choose(); }}));
   const line = bubble.querySelector('p');
   /* جمله‌های از پیش ضبط‌شده؛ هر مربی صدای خودش (مدل‌های فارسی Piper، داده‌ی CC0) */
   const VOICE = ["آرام شروع کنیم. مرکز صفحه مهم است.", "اسب‌ها را زود وارد بازی کن.", "یک پادشاه هیچ حرکتی را بی‌نقشه نمی‌زند.", "در سایه‌ها منتظر اشتباهت هستم.", "بزن بریم! حمله بهترین دفاع است.", "صبور باش. تعادل را نگه دار.", "سه حرکت جلوتر را ببین.", "نمایش شروع شد. غافلگیرم کن.", "به میدان من خوش آمدی.", "مرکز را با سرباز بگیر، بعد اسب و فیل را بیرون بیاور.", "زود قلعه برو تا شاه امن باشد.", "در شروع بازی یک مهره را دو بار حرکت نده.", "آخر بازی است: شاه را فعال کن.", "سربازهای آزاد را جلو ببر.", "رخ را پشت سرباز آزاد بگذار.", "رخ‌ها را روی ستون‌های باز بگذار.", "بدترین مهره‌ات را پیدا کن و جای بهتری به آن بده.", "قبل از هر حرکت بپرس: حریف چه تهدیدی دارد؟", "جالب بود…", "این را یادم می‌ماند.", "نوبت من.", "بگذار فکر کنم…", "هوم…", "حرکت خوبی است.", "ادامه بده.", "دارم فکر می‌کنم…", "این مال من شد.", "بی‌دقتی تاوان دارد.", "نوبت توست.", "ببینم چه می‌کنی.", "عجله نکن.", "شکارچی تاج! امروز تاریکی طرف تو بود.", "من دیدم. حریف هنوز باور نکرده.", "قشنگ بود… ولی مغرور نشو.", "این برد را قاب کن.", "میو! یک ماهی طلبت.", "هر باخت یک درس است. دوباره؟", "پادشاه افتاد، ولی تو نه.", "من جای تو بودم انتقام می‌گرفتم.", "اشتباه کوچک، درس بزرگ.", "تاج را پس بگیر.", "این صفحه بدون آشوب است. من باید بگویم.", "هیچ‌کس نبرد… هیچ‌کس هم نباخت.", "صلح؟ حوصله‌ام سر رفت.", "دو پادشاه خسته. منصفانه است.", "بازی خوبی بود.", "یک نفر تاج گرفت. من فقط تماشا کردم.", "کیش هستی! شاه را جابه‌جا کن، راهش را ببند یا مهره‌ی کیش‌دهنده را بزن.", "فعلاً مهره‌ای در خطر جدی نیست.", "صبر کن تا نوبت تو شود.", "کیش خوبی بود!", "آفرین، شاهت امن شد.", "خوب گرفتی!", "یک حرکت مات داری! پیدایش کن.", "مراقب باش! سرباز تو در خطر است.", "مراقب باش! اسب تو در خطر است.", "مراقب باش! فیل تو در خطر است.", "مراقب باش! رخ تو در خطر است.", "مراقب باش! وزیر تو در خطر است.", "دقت کن! سرباز تو بی‌دفاع ماند.", "دقت کن! اسب تو بی‌دفاع ماند.", "دقت کن! فیل تو بی‌دفاع ماند.", "دقت کن! رخ تو بی‌دفاع ماند.", "دقت کن! وزیر تو بی‌دفاع ماند.", "سرباز را جابه‌جا کن. خانه‌اش را روی صفحه نشان دادم.", "اسب را جابه‌جا کن. خانه‌اش را روی صفحه نشان دادم.", "فیل را جابه‌جا کن. خانه‌اش را روی صفحه نشان دادم.", "رخ را جابه‌جا کن. خانه‌اش را روی صفحه نشان دادم.", "وزیر را جابه‌جا کن. خانه‌اش را روی صفحه نشان دادم.", "شاه را جابه‌جا کن. خانه‌اش را روی صفحه نشان دادم.", "این میدان مال من است!", "صد جنگ دیده‌ام. حرکتت را می‌شناسم.", "اینجا جای ضعیفان نیست!", "بجنگ! مثل یک مرد میدان.", "سپرت را بالا بگیر!", "افتادی، جنگجو. من هنوز ایستاده‌ام.", "برخیز! دوباره بجنگ!", "خوب جنگیدی. امروز افتخار از آنِ توست.", "هیچ‌کدام زانو نزدیم. نبرد ادامه دارد.", "برخیز! این میدان مال من است!", "افتادی زمین، جنگجو!", "اینجا قلمرو من است!", "خوب جنگیدی، آفرین بهت!"];
@@ -5039,7 +5056,11 @@ return {LESSONS};
   const names0 = names;
   names = function () { const c = coachOn(); return c ? {[S.me]:'شما', [other(S.me)]:c[0]} : names0.apply(this, arguments); };
   const say0 = say;
-  say = function () { if (!coachOn()) say0.apply(this, arguments); };
+  say = function (key) {
+    if (coachOn()) return;
+    say0.apply(this, arguments);
+    if (S.mode === 'bot' && BOTS[S.level] && voiceOn()) playSrc(`lib/voice/b${S.level}_${key}.mp3`);
+  };
   const drawPlayers0 = drawPlayers;
   drawPlayers = function () {
     drawPlayers0.apply(this, arguments);
@@ -5129,7 +5150,45 @@ return {LESSONS};
   const btn = make('button', {type:'button', className:'g-item', id:'gCoach', innerHTML:'<span style="font-size:24px">🎓</span><span>بازی با مربی</span>'});
   btn.onclick = lobby;
   q('gBots').after(btn);
+  const st = make('button', {type:'button', className:'g-item', id:'gStats', innerHTML:'<span style="font-size:24px">📊</span><span>آمار من</span>'});
+  st.onclick = () => window.darkoStats();
+  btn.after(st);
   render();
+})();
+</script>
+<style>
+#statx{position:fixed;inset:0;z-index:90;background:#0b0612ee;overflow:auto;padding:16px}
+#statx.hide{display:none}
+#statx .box{max-width:440px;margin:auto;display:grid;gap:10px}
+#statx .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
+#statx .grid div{background:#1b1128;border:1px solid #6d28d9;border-radius:12px;padding:10px 4px}
+#statx .grid b{display:block;font-size:22px;color:#c4a3ff}
+#statx table{width:100%;border-collapse:collapse;text-align:center}
+#statx td,#statx th{border-bottom:1px solid #3b2560;padding:7px 4px}
+</style>
+<script>
+/* آمار من */
+(() => {
+  const box = document.createElement('div'); box.id = 'statx'; box.className = 'hide'; document.body.append(box);
+  window.darkoStats = () => {
+    const total = stats.wins + stats.losses + stats.draws;
+    const cell = (v, t) => `<div><b>${v}</b>${t}</div>`;
+    box.innerHTML = `<div class="box"><button type="button">✕ بستن</button><h2>📊 آمار من</h2><div class="grid">
+      ${cell(Number(profile ? profile.rating : store.get('darkoElo')) || 1200, 'ELO')}${cell(total, 'بازی')}${cell(total ? Math.round(stats.wins / total * 100) + '٪' : '—', 'درصد برد')}
+      ${cell(Number(stats.wins) || 0, 'برد')}${cell(Number(stats.losses) || 0, 'باخت')}${cell(Number(stats.draws) || 0, 'مساوی')}
+      ${cell(Number(stats.streak) || 0, 'برد پیاپی')}${cell(Number(stats.best) || 0, 'بهترین رکورد')}${cell(stats.solved.length, 'معمای حل‌شده')}</div>
+      <h3>نتیجه به تفکیک حریف (۳۰ بازی آخر)</h3><table><tr><th>حریف</th><th>برد</th><th>باخت</th><th>مساوی</th></tr></table></div>`;
+    const rows = new Map();
+    for (const g of stats.games) {
+      const k = 'WLd'.indexOf(g.outcome); if (k < 0) continue;
+      if (!rows.has(g.opp)) rows.set(g.opp, [0, 0, 0]);
+      rows.get(g.opp)[k]++;
+    }
+    const table = box.querySelector('table');
+    for (const [opp, n] of rows) { const tr = table.insertRow(); for (const v of [opp, ...n]) tr.insertCell().textContent = v; }
+    box.querySelector('button').onclick = () => box.classList.add('hide');
+    box.classList.remove('hide');
+  };
 })();
 </script>
 </body>
