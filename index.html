@@ -5191,5 +5191,75 @@ return {LESSONS};
   };
 })();
 </script>
+<style>
+/* خانه به چیدمان اپ chess.com؛ رنگ‌ها و تخته همان قبلی */
+.g-wrap:has(#gMenu:not(.hide)){padding-bottom:230px}
+.g-wrap:has(#gMenu:not(.hide)) .g-logo{max-width:230px;margin-bottom:0}
+.g-wrap:has(#gMenu:not(.hide)) .g-king{display:none}
+#gMenu{gap:10px}
+.h-card{display:flex;align-items:center;gap:14px;width:100%;padding:10px!important;text-align:right;color:#eee8f7;font:inherit;background:#170d25;border:1px solid #4a2380;border-radius:14px}
+.h-card .th{flex:none;width:92px;height:92px;border-radius:8px;overflow:hidden;object-fit:cover}
+.h-card .mb{display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr);direction:ltr}
+.h-card .mb .sq svg{position:absolute;inset:0;width:100%;height:100%}
+.h-card b{display:block;font-size:18px}.h-card small{display:block;color:#b7a6d6;font-size:13px;margin-top:3px}
+#gMenu>.g-item{justify-content:flex-start;min-height:52px;font-size:16px;margin:0}
+#gMenu>#gBots,#gMenu>#gCoach,#gGrid>#hLessons,#gGrid>#hTactics,#gGrid>#hFriends{display:none}
+#hDock{position:fixed;left:0;right:0;bottom:0;z-index:5;background:#0d0618;border-top:1px solid #3b2560;display:flex;flex-direction:column;align-items:center;gap:8px;padding:10px 12px calc(6px + env(safe-area-inset-bottom))}
+#hDock>*{width:100%;max-width:430px;margin:0}
+#hDock .g-time{min-height:42px;padding:4px 12px}
+#hDock .g-play{min-height:54px}
+#hDock nav{display:grid;grid-template-columns:repeat(5,1fr)}
+#hDock nav button{background:none;border:0;box-shadow:none;color:#a996cc;font:inherit;font-size:12px;padding:2px 0;display:flex;flex-direction:column;align-items:center}
+#hDock nav button b{font-size:21px}#hDock nav button.on{color:#d9b8ff}
+</style>
+<script>
+(() => {
+  const q = id => document.getElementById(id), menu = q('gMenu');
+  if (!menu) return;
+  const make = (tag, props) => Object.assign(document.createElement(tag), props);
+  const card = (id, thumb, title, sub, act) => {
+    const b = make('button', {type:'button', id, className:'h-card', onclick:act});
+    const text = make('span'); text.append(make('b', {textContent:title}), make('small', {textContent:sub}));
+    b.append(thumb, text); return b;
+  };
+  const pic = src => make('img', {className:'th', src, alt:''});
+
+  // معمای روز: همان موقعیتی که روی کارت می‌بینی باز می‌شود
+  const day = Math.floor((Date.now() - new Date().getTimezoneOffset() * 60000) / 864e5) % PUZZLES.length;
+  const board = make('span', {className:'th mb'});
+  const draw = () => {
+    const pos = new Chess(), parts = PUZZLES[day].m.split(' ');
+    for (const u of parts) pos.move({from:u.slice(0, 2), to:u.slice(2, 4), promotion:u[4] || 'q'});
+    const black = pos.turn() === 'b';
+    for (let i = 0; i < 64; i++) {
+      const r = i >> 3, c = i % 8, file = black ? 7 - c : c, rank = black ? r + 1 : 8 - r, p = pos.get('abcdefgh'[file] + rank);
+      const cell = make('span', {className:'sq' + ((file + rank) % 2 ? ' d' : '')});
+      if (p) { const svg = cells[0].firstElementChild.cloneNode(true); svg.style.display = ''; svg.classList.remove('anim'); svg.firstChild.setAttribute('href', '#' + p.color + p.type); cell.append(svg); }
+      board.append(cell);
+    }
+  };
+  draw();
+  const puzzleCard = card('hDaily', board, 'معمای روز', 'بهترین حرکت را پیدا کن', () => {
+    if (group) return toast('اول از گروه خارج شو');
+    q('gBack').click(); loadPuzzle(day, 'معمای روز'); scrollTo({top:0});
+  });
+  const coach = store.get('darkoCoach');
+  const cards = [
+    puzzleCard,
+    card('hCoach', pic(`lib/coach${coach !== null && coach !== '' ? +coach : 0}.jpg`), 'بازی با مربی', 'یاد بگیر و مسابقه بده', () => q('gCoach').click()),
+    card('hBots', pic(document.querySelector('img.face[alt=DARKO]')?.src || 'lib/cat.jpg'), 'بازی با ربات‌ها', 'از میکو تا DARKO', () => q('gBots').click()),
+  ];
+  menu.querySelector('.pcard').after(...cards);
+
+  const dock = make('div', {id:'hDock'}), nav = make('nav');
+  const time = q('gTime').closest('.g-time'), play = q('gPlay');
+  for (const [icon, label, act] of [['🏠','خانه', () => q('gate').scrollTo({top:0, behavior:'smooth'})], ['🧩','معما', () => q('hTactics').click()],
+    ['📚','درس‌ها', () => q('hLessons').click()], ['👥','دوستان', () => q('hFriends').click()], ['⚙️','بیشتر', () => q('hSettings').click()]]) {
+    const b = make('button', {type:'button', onclick:act, className:label === 'خانه' ? 'on' : ''});
+    b.append(make('b', {textContent:icon}), label); nav.append(b);
+  }
+  dock.append(time, play, nav); menu.append(dock);
+})();
+</script>
 </body>
 </html>
