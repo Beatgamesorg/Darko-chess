@@ -5247,7 +5247,7 @@ return {LESSONS};
   const cards = [
     puzzleCard,
     card('hCoach', pic(`lib/coach${coach !== null && coach !== '' ? +coach : 0}.jpg`), 'بازی با مربی', 'یاد بگیر و مسابقه بده', () => q('gCoach').click()),
-    card('hBots', pic(document.querySelector('img.face[alt=DARKO]')?.src || 'lib/cat.jpg'), 'بازی با ربات‌ها', 'از میکو تا DARKO', () => q('gBots').click()),
+    card('hBots', pic(document.querySelector('img.face[alt=DARKO]')?.src || 'lib/cat.jpg'), 'بازی با ربات‌ها', 'از میکو تا DARKO', () => window.darkoBots()),
   ];
   menu.querySelector('.pcard').after(...cards);
 
@@ -5259,6 +5259,81 @@ return {LESSONS};
     b.append(make('b', {textContent:icon}), label); nav.append(b);
   }
   dock.append(time, play, nav); menu.append(dock);
+})();
+</script>
+<style>
+/* دکمه‌ها به شکل chess.com: تخت، لبه‌ی پایینی برجسته؛ رنگ‌های تم همان قبلی */
+#gate .g-item,#gate .g-tile,#gate .h-card,.s-row,#opt .box button,#statx button,#coachPage .cp-card button,#endx .ex-row button,#botx button.bx-c{
+ border:0!important;border-radius:10px!important;background:#2c2340!important;box-shadow:0 4px 0 #160f24!important;color:#f1ecfb}
+#gate .g-item,#gate .g-tile,#gate .h-card{margin-bottom:4px}
+#gate .g-play,#gate .g-btn,button.pri,#endx .ex-main,#coachPage #cTrain,#botx .bx-play{
+ border:0!important;border-radius:10px!important;background:linear-gradient(#9d5cf0,#7c3aed)!important;box-shadow:0 5px 0 #4c1d95!important;color:#fff;text-shadow:0 1px 2px #0007;font-weight:900}
+#gate .g-item:active,#gate .g-tile:active,#gate .h-card:active,.s-row:active,#opt .box button:active,button.pri:active,#botx .bx-play:active{transform:translateY(3px);box-shadow:0 1px 0 #160f24!important}
+#gate .g-play{justify-content:center;font-size:24px}
+.s-list{gap:10px}.s-row{display:flex!important;justify-content:space-between;align-items:center}.s-row:after{content:"‹";font-size:22px;color:#a996cc}
+/* گزینه‌ها: فهرست ردیفی */
+#opt .box{display:flex!important;flex-direction:column;gap:9px;max-height:78vh;overflow:auto}
+#opt .box button{display:flex!important;flex-direction:row!important;align-items:center;gap:14px;text-align:start;padding:12px 16px!important;font-size:15px!important;flex:none}
+#opt .box button b{width:28px;font-size:20px;text-align:center}
+/* صفحه‌ی ربات‌ها */
+#botx{position:fixed;inset:0;z-index:20;background:#100a1c;color:#eee8f7;display:flex;flex-direction:column;font-family:Vazirmatn,Tahoma,sans-serif}
+#botx.hide{display:none}
+#botx header{display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid #3b2560}
+#botx header button{background:none!important;box-shadow:none!important;font-size:24px}
+#botx main{flex:1;overflow:auto;padding:16px;max-width:460px;width:100%;margin:auto;box-sizing:border-box;display:flex;flex-direction:column;gap:16px}
+#botx .bx-top{display:flex;gap:12px;align-items:center}
+#botx .bx-face{flex:none;width:112px;height:112px;border-radius:12px;overflow:hidden}#botx .bx-face>*{width:100%;height:100%;display:block}
+#botx .bx-say{background:#f1ecfb;color:#1c1230;border-radius:12px;padding:10px 14px;font-weight:700;margin:0}
+#botx h2,#botx small{display:block;margin:0;text-align:center}#botx small{color:#b7a6d6}
+#botx .bx-list{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+#botx .bx-list button{padding:0!important;aspect-ratio:1;border-radius:10px!important;overflow:hidden;border:3px solid transparent!important;box-shadow:none!important}
+#botx .bx-list button>*{width:100%;height:100%;display:block}#botx .bx-list button.on{border-color:#c38cff!important}
+#botx .bx-col{display:flex;gap:10px}#botx .bx-col button{flex:1;padding:10px 4px!important}#botx .bx-col button.on{outline:2px solid #c38cff}
+#botx footer{padding:12px 16px 20px}#botx .bx-play{display:block;width:100%;max-width:430px;margin:auto;padding:14px!important;font-size:22px}
+</style>
+<script>
+(() => {
+  const make = (tag, props) => Object.assign(document.createElement(tag), props);
+  const box = make('div', {id:'botx', className:'hide'});
+  document.body.append(box);
+  let pick = 2, color = 'w';
+  const list = () => [...document.querySelectorAll('#bots button')];
+  const faceOf = i => list()[i].querySelector('.av').innerHTML;
+  const voice = new Audio();
+  function draw() {
+    const b = list()[pick];
+    box.innerHTML = `<header><button type="button" class="bx-back" aria-label="برگشت">→</button><b>بازی با ربات‌ها</b></header>
+      <main><div class="bx-top"><div class="bx-face">${faceOf(pick)}</div><p class="bx-say" dir="auto"></p></div>
+      <div><h2></h2><small></small></div><div class="bx-list"></div><div class="bx-col"></div></main>
+      <footer><button type="button" class="bx-play">بازی</button></footer>`;
+    box.querySelector('h2').textContent = b.querySelector('b').textContent;
+    box.querySelector('small').textContent = b.querySelector('small').textContent;
+    box.querySelector('.bx-say').textContent = BOTS[pick].hi;
+    list().forEach((_, i) => {
+      const btn = make('button', {type:'button', className:i === pick ? 'on' : '', innerHTML:faceOf(i)});
+      btn.dataset.bot = i; btn.setAttribute('aria-label', BOTS[i].n);
+      btn.onclick = () => {
+        pick = i; draw();
+        if (store.get('darkoVoice') !== '0') { voice.src = `lib/voice/b${i === 4 ? '4a' : i}_hi.mp3`; voice.play().catch(() => {}); }
+      };
+      box.querySelector('.bx-list').append(btn);
+    });
+    for (const [v, t] of [['w', '♔ سفید'], ['r', '🎲 تصادفی'], ['b', '♚ سیاه']]) {
+      const btn = make('button', {type:'button', className:'bx-c' + (v === color ? ' on' : ''), textContent:t, onclick:() => { color = v; draw(); }});
+      btn.dataset.color = v; box.querySelector('.bx-col').append(btn);
+    }
+    box.querySelector('.bx-back').onclick = () => box.classList.add('hide');
+    box.querySelector('.bx-play').onclick = () => {
+      if (group) return toast('اول از گروه خارج شو');
+      voice.pause(); box.classList.add('hide');
+      document.getElementById('gBack').click();
+      list()[pick].click();
+      document.getElementById('color').value = color;
+      document.getElementById('vsBot').click();
+      scrollTo({top:0});
+    };
+  }
+  window.darkoBots = () => { pick = +document.getElementById('level').value || 0; draw(); box.classList.remove('hide'); };
 })();
 </script>
 </body>
