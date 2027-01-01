@@ -5059,7 +5059,7 @@ return {LESSONS};
   say = function (key) {
     if (coachOn()) return;
     say0.apply(this, arguments);
-    if (S.mode === 'bot' && BOTS[S.level] && voiceOn()) playSrc(`lib/voice/b${S.level}_${key}.mp3`);
+    if (S.mode === 'bot' && BOTS[S.level] && voiceOn()) playSrc(`lib/voice/b${S.level === 4 ? '4a' : S.level}_${key}.mp3`);
   };
   const drawPlayers0 = drawPlayers;
   drawPlayers = function () {
